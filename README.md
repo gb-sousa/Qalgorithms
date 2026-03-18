@@ -5,6 +5,7 @@ This repository contains a collection of personal notes about the quantum algori
 
 ## Structure
 - main.tex - main document
+- preamble.tex - preamble for the main document
 - figures/ - plots and diagrams used
 - refs.bib - bibliography 
 

@@ -16,6 +16,8 @@
 *.cb2
 .*.lb
 *.synctex.gz
+*bcf
+*run.xml
 
 ## extre undesired file
 draftNotes.bib
