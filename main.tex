@@ -1,0 +1,807 @@
+\documentclass[a4paper, 11pt]{article}
+\input{preamble}
+
+\title{\textbf{Notes on Quantum Algorithms}}
+\author{Gonçalo de Sousa\\
+	Departamento de Física e Astronomia\\
+	Universidade do Porto}
+\date{\today}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract} 
+		\begin{center}
+			Just a collection of notes from my study of quantum algorithms.
+		\end{center} 
+	\end{abstract}
+	
+	\tableofcontents
+	
+	\newpage
+
+	\section{Quantum Fourier Transform}
+	\subsection{Quantum Fourier Transform}
+	\label{sec:QFT}
+	
+	For $x,y \in \mathbb{C}^N$, where $y=(y_1,\dots,y_N)$ and $x=(x_1,\dots,x_N)$, one defines
+	\begin{equation}
+		\begin{cases}
+			y_k = \frac{1}{\sqrt{N}} \sum_{j=0}^{N-1} e^{i\frac{2 \pi j k}{N}} x_j \\
+			x_j = \frac{1}{\sqrt{N}} \sum_{k=0}^{N-1} e^{-i\frac{2 \pi j k}{N}} y_k \\
+		\end{cases}
+	\end{equation}
+	as the Discrete Fourier Transform, so that $x$ could be thought as the representation of $y$ in the Fourier basis, or in the opposite way. It is therefore natural to think of Fourier Transform as a basis transformation. In the notation of quantum mechanics, let's define an orthonormal basis as $\{|0\rangle, \dots, |N-1\rangle\}$. The Fourier transform of this basis is given by,
+	\begin{equation}
+		\label{eq:qft}
+		|j\rangle \rightarrow \frac{1}{\sqrt{N}} \sum_{k=0}^{N-1} e^{i\frac{2 \pi j k}{N}} |k\rangle,
+	\end{equation}
+	and with this the Fourier transform of a vector $x \in \mathbb{C}^N$ appears immediately,
+	\begin{equation}
+		x  = \sum_{j=0}^{N-1} x_j |j\rangle \rightarrow  \sum_{k=0}^{N-1}  \left[ \frac{1}{\sqrt{N}}  \sum_{j=0}^{N-1} e^{i\frac{2 \pi j k}{N}} x_j\right] |k\rangle = \sum_{k=0}^{N-1} y_k |k\rangle = y, 
+	\end{equation}
+	and it is easy to check that this is an unitary operation (check ex$.$ 5$.$1 from \textcite{Nielsen_Chuang_2010}), hence we are able to try to implement with a quantum computer. The operation described in equation (\ref{eq:qft}) is known as Quantum Fourier Transform (QFT). To understand how can the QFT be implement with a quantum circuit, it is convenient to write the Fourier expansion in a \textit{product representation}. Assuming that $N=2^n$, for $n \in \mathbb{N}$, and the basis  $\{|0\rangle, \dots, |2^n-1\rangle\}$ is the computational basis for a system with $n$ qubits. It is useful to represent $j = j_12^{n-1} + j_2 2^{n-2} + \dots + j_n 2^0$ as $j_1j_2\dots j_n$, and the binary fraction $j_l2^{-1} + j_{l-1}2^{-2} + \dots j_m2^{-1 + (m-l)}$ as $0.j_l j_{l-1}\dots j_m$. With all these considerations, the product representation emerges only with some algebraic manipulation:
+	\begin{subequations}
+		\label{eq:prodrep}
+		\begin{align}
+			|j\rangle \xrightarrow{QFT} & \frac{1}{\sqrt{N}} \sum_{k=0}^{N-1} e^{i\frac{2 \pi j k}{N}} |k\rangle \\ 
+			= & \frac{1}{2^{n/2}} \sum_{k_1=0}^{1}\sum_{k_2=0}^{1}\dots\sum_{k_n=0}^{1} e^{2\pi i j \frac{k_12^{n-1} + k_22^{n-2} + \dots + k_n2^0}{2^n}} |k_1k_2\dots k_n \rangle  \\
+			= & \frac{1}{2^{n/2}} \bigotimes_{l=1}^{n}  \sum_{k_l=0}^{1} e^{2 \pi i j k_l 2^{-l}} |k_l\rangle \\
+			= & \frac{1}{2^{n/2}} \bigotimes_{l=1}^{n} \left(|0\rangle + e^{2 \pi i j 2^{-l}}|1\rangle\right) \\
+			= & \frac{1}{2^{n/2}} \left(|0\rangle + e^{2 \pi i  0.j_n}|1\rangle\right) \left(|0\rangle + e^{2 \pi i 0.j_{n-1}j_n}|1\rangle\right) \dots \left(|0\rangle + e^{2 \pi i 0.j_1j_2\dots j_n}|1\rangle\right)
+		\end{align}
+	\end{subequations}
+	The quantum circuit is constructed only by looking at the product representation of QFT and understanding that it should consist of rotations applied to each one of the $n$ target qubits controlled by the register with the state to be transformed, $|j\rangle$. Let's define the $R_k$ rotation as
+	\begin{equation}
+		R_k = 
+		\begin{bmatrix}
+			1 & 0 \\
+			0 & e^{2\pi i 2^{-k}}
+		\end{bmatrix},
+	\end{equation}
+	which is obviously unitary. To verify how these controlled rotations can be used to write each one of the factors appearing in the product representation of QFT, let's start by applying a Hadamard gate to the first qubit of the state $|j_1 j_2 \dots j_n\rangle$ and a sequence of controlled rotations, $R_2, R_3, \dots, R_n$, controlled by the other qubits and targeting the first qubit:
+	\begin{align}
+		& \text{C-}R_n^{(j_n \rightarrow j_1)} \dots \text{C-}R_3^{(j_3 \rightarrow j_1)} \text{C-}R_2^{(j_2 \rightarrow j_1)} H |j_1 j_2 \dots j_n\rangle \nonumber \\
+		= & \text{C-}R_n^{(j_n \rightarrow j_1)} \dots \text{C-}R_3^{(j_3 \rightarrow j_1)} \text{C-}R_2^{(j_2 \rightarrow j_1)}\left(\frac{|0\rangle + e^{2\pi i 0.j_1}|1\rangle}{2^{1/2}}\right)|j_2 \dots j_n\rangle \nonumber \\
+		= & \text{C-}R_n^{(j_n \rightarrow j_1)} \dots \text{C-}R_3^{(j_3 \rightarrow j_1)} \left(\frac{|0\rangle + e^{2\pi i 0.j_1j2}|1\rangle}{2^{1/2}}\right)|j_2 \dots j_n\rangle \nonumber \\
+		\vdots \nonumber \\
+		= & \left(\frac{|0\rangle + e^{2\pi i 0.j_1j2\dots j_n}|1\rangle}{2^{1/2}}\right)|j_2 \dots j_n\rangle,
+	\end{align}
+	so the first factor of the product representation of QFT is constructed. An analogous procedure can be applied to the other qubits, and the final circuit is shown in the figure below. The state produced by the circuit in the figure is indeed,
+	\begin{equation}
+		\frac{1}{2^{n/2}} \left(|0\rangle + e^{2 \pi i 0.j_1j_2\dots j_n}|1\rangle\right) \dots \left(|0\rangle + e^{2 \pi i 0.j_{n-1}j_n}|1\rangle\right) \left(|0\rangle + e^{2 \pi i  0.j_n}|1\rangle\right).
+	\end{equation}
+	Note that the order of the qubits is reversed compared to equation (\ref{eq:prodrep}), so a final step of \textit{swapping} qubits is necessary to obtain the correct order (omitted in the figure, see appendix \ref{sec:appswap}).
+	\begin{figure}[ht]
+		\centering
+		\scalebox{0.8}{ 
+			\begin{quantikz}[row sep={0.7cm,between origins}, column sep=0.3cm]
+				\lstick{$\ket{j_1}$} & \gate{H} & \gate{R_2} & \qw & \cdots & \gate{R_{n-1}} & \gate{R_n} & \qw & & & & \cdots &&&& \rstick{$\ket{0}+e^{2\pi i 0.j_1 j_2 \cdots j_n}\ket{1}$} \\
+				\lstick{$\ket{j_2}$} &  & \ctrl{-1} & & \cdots &  &  & \gate{H}  & \cdots & \gate{R_{n-1}} & \gate{R_{n-1}}&\cdots&&&&\rstick{$\ket{0}+e^{2\pi i 0.j_2 j_3 \cdots j_n}\ket{1}$} \\
+				\lstick{$\vdots$} &  & & & \cdots & & & & & & & \cdots &&&&\vdots   \\
+				\lstick{$\ket{j_{n-1}}$} &  & \qw & & \cdots & \ctrl{-3} &  & \qw  & & \ctrl{-2} & & \cdots& \gate{H} & \gate{R_2} &&\rstick{$\ket{0}+e^{2\pi i 0.j_{n-1} j_n}\ket{1}$} \\
+				\lstick{$\ket{j_n}$} &  & \qw &  & \cdots &  & \ctrl{-4} &  & & &  \ctrl{-3} & \cdots & & \ctrl{-1}&\gate{H}& \rstick{$\ket{0}+e^{2\pi i 0.j_n}\ket{1}$}
+			\end{quantikz}
+		}
+		\caption{Quantum Fourier Transform circuit}
+	\end{figure}
+	
+	One can easily check that for implementing the QFT circuit they are needed $n + (n-1) + \dots + 2 + 1 = (n+1)n/2$ gates between Hadamard and controlled Rotation, and at most $n/2$ $CNOT$ gates for the swap operations. So, in total, they are needed $\Theta(n^2)$ gates to implement QFT in a basis of $N=2^n$ elements.
+	
+	
+	\begin{algorithm}
+		\caption*{\textbf{Algorithm: Quantum Fourier Transform}}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:} $|j\rangle$ with $n$ qubits
+			\STATE \textbf{Outputs:} $\frac{1}{2^{n/2}} \sum_{k=0}^{2^n - 1} e^{ i 2 \pi k j / 2^n} |k\rangle$ 
+			\STATE \textbf{Complexity:} $\Theta(n^2)$
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item 
+			\end{enumerate}
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{Quantum Phase Estimation}
+	\label{sec:QPE}
+	Reference: \textcite{Nielsen_Chuang_2010}
+	
+	The QFT is the key to a general procedure known as \textit{Quantum Phase Estimation} (QPE) (due to \textcite{kitaev1995}).
+	Suppose the unitary $U$ has an eigenvalue $e^{2\pi i \phi}$ we want to estimate, associated with the eigenvector $|u\rangle$. The goal of QPE is to estimate $\phi \in [0,1]$. It is assumed that one can prepare the state $|u\rangle$, and there are also black boxes capable of implementing controlled-$U^{2^j}$ gates, for some $j \in \mathbb{N}$. Intuitively, the procedure can be divided into two steps: creating a Fourier series with $\phi$ as fundamental frequency of the Fourier modes, and then apply the inverse QFT to extract that frequency, that is $\phi$. For now, let's assume that that $\phi$ can be written in the binary fraction form with exactly $t$ binary digits $0.\phi_1\phi_2 \dots \phi_t$. The case when this is not possible will be treated afterwards. The initial state consists of a first register, with $t$ qubits initiated at $|0\rangle$, used to store the estimation of $\phi$ and a second register storing the eigenvector $|u\rangle$. The procedure begins with the application of $t$ Hadamard gates to the first register, creating an equal superposition of $2^t$ states. Then, a sequence of controlled-$U^{2^j}$ gates is applied, with $j$ ranging from $0$ to $t-1$, where the control qubit is the $(j+1)$-th qubit of the first register, respectively, and the target is the second register. The effect of these gates is to imprint the phase information onto the phase of the states in the first register. Finally, the inverse QFT is applied to the first register, which transforms the state into one where measuring the first register yields an estimate of $\phi$. The whole process is summarized in the equations below:
+	\begin{subequations}
+		\begin{align}
+			\text{initial state: }  &|0^{\otimes t}\rangle|u\rangle \\
+			\xrightarrow{H^{\otimes t}} & \frac{1}{2^{t/2}} (|0\rangle + |1\rangle)\dots(|0\rangle + |1\rangle)(|0\rangle + |1\rangle)  |u\rangle \\
+			\xrightarrow{\text{C-}U^{2^0}} & \frac{1}{2^{t/2}}  (|0\rangle + |1\rangle)(|0\rangle + |1\rangle)\dots(|0\rangle + e^{2\pi i \phi 2^0}|1\rangle)  |u\rangle \\
+			\xrightarrow{\text{C-}U^{2^1}} & \frac{1}{2^{t/2}}  (|0\rangle + |1\rangle)\dots(|0\rangle + e^{2\pi i \phi 2^1}|1\rangle)(|0\rangle + e^{2\pi i \phi 2^0}|1\rangle)  |u\rangle \\
+			\vdots \nonumber \\
+			\xrightarrow{\text{C-}U^{2^{t-1}}} & \frac{1}{2^{t/2}}  (|0\rangle + e^{2\pi i \phi 2^{t-1}}|1\rangle)\dots(|0\rangle + e^{2\pi i \phi 2^1}|1\rangle)(|0\rangle + e^{2\pi i \phi 2^0}|1\rangle)  |u\rangle = \\
+			= & \frac{1}{2^{t/2}} \sum_{k=0}^{2^t - 1}  e^{i 2\pi\phi k} |k\rangle|u\rangle \label{eq:aux_qpe}.
+		\end{align}
+	\end{subequations}
+	If $\phi$ can be written with $t$ bits, i.e. $\phi = 0.\phi_1 \phi_2 \dots \phi_t$, then one can identify
+	\begin{subequations}
+		\begin{align}
+			& \frac{1}{2^{t/2}}  (|0\rangle + e^{2\pi i \phi 2^{t-1}}|1\rangle)\dots(|0\rangle + e^{2\pi i \phi 2^1}|1\rangle)(|0\rangle + e^{2\pi i \phi 2^0}|1\rangle)  |u\rangle = \\
+			& \frac{1}{2^{t/2}}  (|0\rangle + e^{2\pi i 0.\phi_t}|1\rangle)\dots(|0\rangle + e^{2\pi i 0.\phi_2 \dots \phi_t}|1\rangle)(|0\rangle + e^{2\pi i 0.\phi_1\phi_2\dots\phi_t}|1\rangle) |u\rangle \equiv \\
+			\equiv & \frac{1}{2^{t/2}} \sum_{k=0}^{2^t - 1}  e^{i \frac{2\pi\varphi k}{2^t}} |k\rangle|u\rangle, \ \text{where } \varphi \equiv \phi \cdot 2^t \\
+			\xrightarrow{QFT^\dagger} &  \sum_{\varphi'=0}^{2^t - 1} \left[\frac{1}{2^{t}}\sum_{k=0}^{2^t - 1}  e^{i \frac{2\pi(\varphi-\varphi') k}{2^t}}\right] |\varphi'\rangle|u\rangle = |\tilde{\varphi}\rangle|u\rangle \equiv |\tilde{\phi}\rangle|u\rangle,
+		\end{align}
+	\end{subequations}
+	where $\tilde{\phi}$ is the estimation of $\phi$. In the last line it was used that,
+	\begin{equation}
+		\frac{1}{2^{t}}\sum_{k=0}^{2^t - 1}  e^{i \frac{2\pi(\varphi-\varphi') k}{2^t}}=
+		\begin{cases}
+			1, \ \text{if } \varphi' = \varphi \\
+			\frac{1}{2^{t}} \frac{1-e^{i 2\pi(\varphi-\varphi')}}{1-e^{i 2\pi(\varphi-\varphi')/2^t}}, \ \text{if } \varphi' \neq \varphi
+		\end{cases}
+		=
+		\begin{cases}
+			1, \ \text{if } \varphi' = \varphi \\
+			0, \ \text{if } \varphi' \neq \varphi
+		\end{cases} 
+		= \delta_{\varphi,\varphi'},
+	\end{equation}
+	since $\varphi-\varphi' \in \mathbb{Z}$. In this case, for a perfect phase estimation, in which $\phi$ can be written with $t$ binary digits, one has $\phi = \tilde{\phi}$. However, as it was mentioned before, it can not happen when it is not possible to write $\phi$ with $t$ binary digits.
+	\begin{figure}[ht]
+		\centering
+		\scalebox{1.2}{ 
+			\begin{quantikz}
+				\lstick{$\ket{0}^{(1)}$} & \gate{H} & \qw & \qw & \qw  &  \dots &\ctrl{5} & \qw & \rstick{$\ket{0} + e^{2\pi i 0.\phi_t}\ket{1}$} \\
+				\lstick{$\vdots$} &  & & & & \dots & & & \rstick{$\vdots$}   \\
+				\lstick{$\ket{0}^{(t-2)}$} & \gate{H} & \qw &  \qw & \ctrl{3}  & \dots &\qw & \qw & \rstick{$\ket{0} + e^{2\pi i 0.\phi_3\dots\phi_t}\ket{1}$} \\
+				\lstick{$\ket{0}^{(t-1)}$} & \gate{H} & \qw & \ctrl{2} & \qw  & \dots &\qw & \qw & \rstick{$\ket{0} + e^{2\pi i 0.\phi_2\phi_3\dots\phi_t}\ket{1}$} \\
+				\lstick{$\ket{0}^{(t)}$} & \gate{H} & \ctrl{1} & \qw & \qw  & \dots &\qw & \qw & \rstick{$\ket{0} + e^{2\pi i 0.\phi_1\phi_2\phi_3\dots\phi_t}\ket{1}$} \\
+				\lstick{$\ket{u}$} & \qw & \gate{U^{2^0}} & \gate{U^{2^1}} & \gate{U^{2^2}} & \dots &\gate{U^{2^{t-1}}} & \qw & \rstick{$\ket{u}$}
+			\end{quantikz}
+		}
+		\caption{Quantum Phase Estimation circuit - first part}
+	\end{figure}
+	
+	If $\phi$ can not be decomposed into $t$ bits, one can compute an approximate value of $\phi$ with high probability with the procedure described above, as it will be shown next. Starting from equation (\ref{eq:aux_qpe}), and performing the inverse QFT in the first register:
+	\begin{subequations}
+		\begin{align}
+			\frac{1}{2^{t/2}} \sum_{k=0}^{2^t - 1}  e^{i 2\pi\phi k} & |k\rangle|u\rangle \\
+			\xrightarrow{QFT^\dagger} \sum_{l=0}^{2^t - 1}\left[\frac{1}{2^t}\sum_{k=0}^{2^t - 1}  e^{2\pi i (\phi-l/2^t) k}\right] &|l\rangle|u\rangle.
+		\end{align}
+	\end{subequations}
+	Let $b = b_1b_2\dots b_t \in [0,2^t - 1]$ be such that $b/2^t$ is the best estimation of $t$ bits of $\phi$, lower than $\phi$. Defining $\delta \equiv \phi-b/2^t$, this means that $0 \leq \delta \leq 2^{-t}$. We can write the above expression in a equivalent but more convenient way as follows,
+	\begin{subequations}
+		\begin{align}
+			\sum_{l=0}^{2^t - 1}\left[\frac{1}{2^t}\sum_{k=0}^{2^t - 1}  e^{2\pi i (\phi-l/2^t) k}\right] |l\rangle|u\rangle =  & \sum_{l=0}^{2^t - 1}\left[\frac{1}{2^t}\sum_{k=0}^{2^t - 1}  e^{2\pi i (\phi-(b+l)/2^t) k}\right] |(b+l) \text{mod }2^t\rangle|u\rangle \equiv \\
+			\equiv & \sum_{l=0}^{2^t - 1} \alpha_l |(b+l) \text{mod }2^t\rangle|u\rangle
+		\end{align}
+	\end{subequations}
+	The coefficients $\alpha_l$ can be computed by solving the geometric series,
+	\begin{equation}
+		\alpha_l = \frac{1}{2^t}\sum_{k=0}^{2^t - 1}  e^{2\pi i (\phi-(b+l)/2^t) k} = \frac{1}{2^t}
+		\begin{cases}
+			2^t, \ \text{if } \phi = (b+l) \text{mod }2^t \\
+			\frac{1-e^{2\pi i (\phi 2^t-(b+l))}}{1-^{2\pi i (\phi-(b+l)/2^t)}}, \ \text{otherwise}
+		\end{cases},
+	\end{equation}
+	where the first case is disregarded because it was assumed that $\phi$ cannot be expanded into $t$ bits. Each coefficient $\alpha_l$ is given by
+	\begin{equation}
+		\alpha_l = \frac{1}{2^t} \frac{1-e^{2\pi i (2^t\phi-(b+l))}}{1-^{2\pi i (\phi-(b+l)/2^t)}} = \frac{1}{2^t} \frac{1-e^{2\pi i (2^t\delta-l)}}{1-e^{2\pi i (\delta-l/2^t)}},
+	\end{equation}
+	which is clearly periodic in $l$ (period of $2^t$), so instead of using $l \in \{0, \dots, 2^t-1\}$, one can use $l \in \{-2^{t-1}+1,\dots, 2^{t-1}\}$ with the same $t$ bits. The next step is to measure the first register and let's suppose the output was $m$. The objective is now to bound the probability of measuring $m$ such that $p(|b-m|>e)$, where $e \in \mathbb{N}$ characterized the error tolerance. That probability is given by
+	\begin{equation}
+		p(|b-m|>e) = \sum_{-2^{t-1}<l\leq -(e+1)}|\alpha_l|^2 + \sum_{(e+1) \leq l\leq 2^{t-1}} |\alpha_l|^2,
+	\end{equation} 
+	once $l$ is now is how much the measurement differs from $b$ - that's why it was convenient to allow $l$ to assume negative values. For any $\theta \in \mathbb{R}$, it is true that $|1-e^{i\theta}| \leq 2$, so
+	\begin{equation}
+		|\alpha_l| \leq \frac{1}{2^t} \frac{2}{|1-e^{2\pi i (\delta-l/2^t)}|}.
+	\end{equation}
+	One can also use that $|1-e^{i\theta}| = 2|\sin(\theta/2)| \geq 2|\theta|/\pi$, for $\theta \in [-\pi,\pi]$, once $-\pi \leq 2\pi (\delta-l/2^t) \leq \pi$, and write,
+	\begin{equation}
+		|\alpha_l| \leq \frac{1}{2^{t+1}} \frac{1}{|(\delta-l/2^t)|} = \frac{1}{2} \frac{1}{|(2^t\delta-l)|}.
+	\end{equation}
+	Replacing this into the calculation of the probability,
+	\begin{subequations}
+		\begin{align}
+			p(|b-m|>e) & \leq \frac{1}{4}\left[\sum_{l = -2^{t-1}+1}^{-(e+1)} \frac{1}{(2^t\delta-l)^2} + \sum_{l=e+1}^{2^{t-1}}\frac{1}{(2^t\delta-l)^2} \right] \\
+			& \leq \frac{1}{4}\left[\sum_{l = -2^{t-1}+1}^{-(e+1)} \frac{1}{l^2} + \sum_{l=e+1}^{2^{t-1}}\frac{1}{(1-l)^2} \right] \label{eq:sb} \\
+			& \leq \frac{1}{2}\sum_{l = e}^{2^{t-1}-1} \frac{1}{l^2}\label{eq:sc}  \\
+			& \leq \frac{1}{2}\int_{e-1}^{2^{t-1}-1} \frac{dl}{l^2} \leq \frac{1}{2(e-1)}.
+		\end{align}
+	\end{subequations}
+	From equation (\ref{eq:sb}) to (\ref{eq:sc}) we passed the domain of the first term to positive integers since the function is even, and in the second term we redefined $l'= 1-l$.
+	
+	With this result we can confirm that if one wants to estimate $\phi$ to an accuracy $\epsilon$, i.e, $e = 2^{t}\epsilon-1$, it is possible to do it with probability of at least $1-\gamma$, with $\gamma \equiv \frac{1}{2(2^{t}\epsilon-2)}$, using a number qubits, $t$, given by
+	\begin{equation}
+		\label{eq:qpe_nbits}
+		t = \log_2\left(\frac{1}{2\gamma} + 2\right) + \log_2\left(\frac{1}{\epsilon}\right)
+	\end{equation}
+	qubits. The first part of QPE is done by calling $2^0 + 2^1 + \dots 2^{t-1} = 2^t - 1$ times the controlled-$U$ operation, therefore its complexity is
+	\begin{equation}
+		O\left(\frac{1}{\gamma\epsilon}\right).
+	\end{equation}
+	The QFT part runs with the use of $O(t^2)$ quantum gates (see section \ref{sec:QFT}), which is insignificant comparing to the cost of the first part. However, it is possible to improve the scaling in the error probability $\gamma$, by changing the way it appears in the algorithm, and consequently changing its interpretation. Instead of thinking of $1-\gamma$ as the minimum probability of getting a good estimate of $\phi$ in a measure after running QPE a single time, we will look to $1-\gamma$ as the probability of getting at least one good estimate in $n$ QPE independent runs, each of which with a constant probability $p = O(1)$ of success ($p=2/3$ as conventional). With this definition, $1-\gamma$ is given by,
+	\begin{equation}
+		1-\gamma = 1-(1-p)^n = 1-\frac{1}{3^n},
+	\end{equation}
+	where we subtracted the probability of non getting any success among the $n$ runs to 1. This allows us to express the number of repetitions $n$ as a function of $\delta$ easily, obtaining $n = O\left(\log \frac{1}{\delta}\right)$. Therefore the complexity of this process is,
+	\begin{equation}
+		O\left(\frac{1}{\epsilon} \log \frac{1}{\gamma}\right),
+	\end{equation}
+	which scales better with the probability $\gamma$, since it is now related to the probability of getting at least one success in a group of $QPE$ independent runs. 
+	As shown by \textcite{mande2023}, it is not possible to reduce the error probability, such that any QPE type algorithm has a complexity of $O(\frac{1}{\epsilon}\log\frac{1}{\gamma})$.
+	
+	\noindent \textbf{Note:} It is important to clarify that the QPE algorithm does not contain a measurement at the end, - otherwise it would not be coherent - although we talked about measurements when studying the bounds of the probability of measuring the states corresponding to not good estimates of $\phi$. The final result of QPE is a superposition of states storing estimates of $\phi$, in which the modulus of the bad estimates' amplitudes are significantly smaller than the good estimates' amplitudes, i.e.
+	\begin{equation}
+		\text{QPE}|0\rangle|u\rangle = \alpha_{\phi^1}|\phi^1\rangle|u\rangle + \dots + \alpha_{g}|\text{garbage}\rangle,
+	\end{equation}
+	where $\phi^i$ represent good estimates of $\phi$, which means $|\phi^i - \phi| \leq \epsilon$, and $|\text{garbage}\rangle$ represents the superposition of non good estimates states, such that $|\alpha_{\phi^i}|^2 > |\alpha_g|^2$. For simplicity one usual writes,
+	\begin{equation}
+		\text{QPE}|0\rangle|u\rangle \rightarrow |\tilde{\phi}\rangle|u\rangle,
+	\end{equation}
+	where $\tilde{\phi}$ is some good estimate of $\phi$. Since coherence is maintained, by linearity, a similar thing happens when we have a superposition of eigenstates of $U$, 
+	\begin{equation}
+		\text{QPE}\sum_{j=1}^{N}|0\rangle|u_j\rangle=\sum_{j=1}^{N} \left(\alpha_{\phi^1_j}|\phi^1_j\rangle|u_j\rangle + \dots \right) + \alpha_{g}|\text{garbage}\rangle \rightarrow \sum_{j=1}^{N}|\tilde{\phi}_j\rangle|u_j\rangle,
+	\end{equation}
+	where $U|u_j\rangle = e^{2\pi i \phi_j}|u_j\rangle$. 
+	
+	
+	\begin{algorithm}
+		\caption*{\textbf{Algorithm: Quantum Phase Estimation}}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:}\\
+			$O_u$ s.t. $O_u|0\rangle = |u\rangle$, where $U|u\rangle = e^{2\pi i \phi} |u\rangle$, $U$ unitary \\
+			access do controlled-$U$ \\
+			$\epsilon > 0$, $\gamma >0$ \\ 
+			
+			\STATE \textbf{Outputs:}\\
+			$|\tilde{\phi}\rangle|u\rangle$ s.t. $|\tilde{\phi} - \phi| < \epsilon$, with probability at least $1-\gamma$
+			\STATE \textbf{Complexity:} $O(\frac{1}{\epsilon} \log \frac{1}{\gamma})$
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item 
+			\end{enumerate}
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{Quantum Amplitude Estimation}
+	\label{sec:QAEst}
+	
+	
+	
+	
+	\section{Quantum Singular Value Transformation}
+	\subsection{Block Encoding}
+	\subsection{Linear Combination of Unitaries}
+	\subsection{Qubitization}
+	\subsection{Quantum Signal Processing}
+	\subsection{Quantum Singular Value Transformation}
+	\subsubsection{Quantum Singular Value Transformation with change of basis}
+
+	\section{Hamiltonian Simulation}
+	\subsection{Trotterization}
+	\label{sec:Trotter}
+	
+	Quantum simulation algorithm emerges from the idea that it was possible to efficiently simulate (at least some) quantum systems, however it can be also used to create the exponential of an hermitian matrix (the condition of hermitian is important so that the operation to be reproduced is certainly unitary). A quantum system is governed by the well known Schrödinger equation,
+	\begin{equation}
+		i\frac{d}{dt}|\psi(t)\rangle = H|\psi(t)\rangle,
+	\end{equation}
+	where $H$ is the system's Hamiltonian, and $|\psi(t)\rangle$ specifies the system's state at time $t$. For a time-independent Hamiltonian with,
+	\begin{equation}
+		|\psi(t)\rangle = e^{-iHt}|\psi(t=0)\rangle.
+	\end{equation}
+	For a system with $n$ particles, each of them having 2 possible states, $H$ acts on a $2^n$-dimensional Hilbert space, therefore generally it is extremely costly to compute its exponential. When it is sparse and row-computable it is be possible to efficiently create such exponential, as argued by \textcite{Berry2006}. In this case it will be assumed other condition, common for many physical systems. It is assumed that $H$ is local. For a system with $n$ particles, it can be written as
+	\begin{equation}
+		H = \sum_{k=1}^L H_k,
+	\end{equation}
+	where each $H_k$ acts on at most a constant $c<n$ number of particles, and $L$ is polynomial in $n$ ( ex. 4.48\footnote{$L \leq \sum_{j=1}^{c} \binom{n}{j} \leq \sum_{j=1}^{c} n^j \leq \sum_{j=1}^{c} n^c = cn^c$} from \textcite{Nielsen_Chuang_2010}). Examples such as the Hubbard model and the Ising model are described by this type of Hamiltonian. The key point is although $e^{-iHt}$ is difficult to compute, each factor $e^{-iH_kt}$ is generally easier, forthwith because it can be decomposed into known quantum gates, such as rotations. One can prove that if some $H_k$ acts on $c < n$ qubits, then it can be expanded into a linear combination of tensor products of $c$ Pauli matrices (including the identity), with real coefficients:
+	\begin{equation}
+		H_k = \sum_{i=0}^{4^c - 1} a^k_i \ \sigma_{i_1} \otimes \sigma_{i_2} \otimes \dots \otimes \sigma_{i_c}, \ a^k_i \in \mathbb{R}, \ i_n = 0,1,2,3 \ .
+	\end{equation}
+	
+	There is an argumentation given for this in appendix \ref{sec:appPauli}. As it was described by \textcite{Nielsen_Chuang_2010}, it is possible to efficiently simulate the action of $e^{i \sigma_{i_2} \otimes \dots \otimes \sigma_{i_c}}$ onto $c$ qubits in a quantum circuit. 
+	
+	However, it is necessary to proceed with an approximation first, since, in general, $e^{-i\sum_k H_k t} \neq \prod_k e^{-iH_k t}$, as far as the $H_k$ do not commute with each other (see appendix \ref{app:BCHformula}). It is still possible to use the product of $e^{-iH_k t}$ by dividing the time interval $t$ into $n$ small steps, so the error in approximating the exponential of the sum by the product of exponentials is controlled. The most simple approximation is the first-order \textit{Lie-Trotter formula}:
+	\begin{equation}
+		e^{At/n}e^{Bt/n} = e^{(A+B)t/n} + O\left(\frac{t^2}{n^2}\right),
+	\end{equation}
+	independently of the commutation relations between $A$ and $B$. This is simply proven by noticing that,
+	\begin{equation}
+		e^{At/n} = 1 + A\frac{t}{n} + O\left(\frac{t^2}{n^2}\right),
+	\end{equation}
+	and, on the other hand,
+	\begin{equation}
+		e^{(A+B)t/n} = 1 + (A+B)\frac{t}{n} + O\left(\frac{t^2}{n^2}\right),
+	\end{equation}
+	so,
+	\begin{align}
+		e^{At/n}e^{Bt/n} &= \left(1 + A\frac{t}{n} + O\left(\frac{t^2}{n^2}\right)\right) \left(1 + B\frac{t}{n} + O\left(\frac{t^2}{n^2}\right) \right)  \\
+		&= 1 + (A+B)\frac{t}{n} + O\left(\frac{t^2}{n^2}\right)\\
+		&= e^{(A+B)t/n} + O\left(\frac{t^2}{n^2}\right).
+	\end{align}
+	We can improve this approximation by continuing to expand each side of the equation and identify an expression so that the terms of equal order coincide. For example, expanding up to the third order in $t/n$ we have,
+	\begin{equation}
+		e^{At/n} = 1 + A\frac{t}{n} + \frac{1}{2}A^2\frac{t^2}{n^2}+ O\left(\frac{t^3}{n^3}\right),
+	\end{equation}
+	and,
+	\begin{equation}
+		e^{(A+B)t/n} = 1 + (A+B)\frac{t}{n} + \frac{1}{2}(A^2+B^2+AB+BA)\frac{t^2}{n^2} +  O\left(\frac{t^3}{n^3}\right).
+	\end{equation}
+	It is easy to verify that,
+	\begin{equation}
+		e^{\frac{1}{2}At/n}e^{\frac{1}{2}Bt/n}e^{\frac{1}{2}Bt/n}e^{\frac{1}{2}At/n} = e^{(A+B)t/n} + O\left(\frac{t^3}{n^3}\right),
+	\end{equation}
+	which is known as second-order \textit{Suzuki formula}. With these formulas one verifies that it is possible to decrease the error of the approximation in each time step, by decreasing the length of the interval. This idea of decomposing the time interval into small time slices so that we can approximate the exponential of a local Hamiltonian for the product of the exponentials of each one the its local components with bounded error was first proposed by \textcite{LLoyd96}, using the first-order \textit{Lie-Trotter formula}. One can further prove that for any $t\in \mathbb{R}$
+	\begin{equation}
+		\lim_{n \to \infty} \left(e^{At/n}e^{Bt/n}\right)^n = e^{(A+B)t},
+	\end{equation}
+	
+	even if $A$ and $B$ do not commute. The higher order approximations are known due to the work of \textcite{Suzuki92}, and they can be defined recursively as
+	\begin{align}
+		\mathcal{S}_{1}(t/n) &:= e^{-iH_1t/n} e^{-iH_1t/n} \dots e^{-iH_Lt/n}, \\
+		\mathcal{S}_{2}(t/n) &:= e^{-\frac{1}{2}H_1t/n} \dots e^{-\frac{1}{2}H_Lt/n}e^{-\frac{1}{2}H_Lt/n}\dots e^{-\frac{1}{2}H_1t/n},\\
+		\mathcal{S}_{2k}(t/n) &:= \mathcal{S}_{2k-2}(u_k t/n)^2\mathcal{S}_{2k-2}((1-4u_k)t/n)^2\mathcal{S}_{2k-2}(u_k t/n)^2
+	\end{align}
+	with $u_k \equiv 1/(4-4^{1/(2^k-1)})$. As can be deducted from the results of first order and second order approximations, the error in each time step of length $t/n$ of using a $p$th-order formula is,
+	\begin{equation}
+		\mathcal{S}_p(t/n) = e^{-iHt} + O\left(\frac{t^{p+1}}{n^{p+1}}\right),
+	\end{equation}
+	so using $n$ steps gives a total error of $\epsilon = O\left(\frac{t^{p+1}}{n^{p}}\right)$. Inverting this relation gives the minimum number of steps in which we should decompose the time interval $t$ to obtain a total error of order $\epsilon$:
+	\begin{equation}
+		n = O\left(\frac{t^{1+1/p}}{\epsilon^{1/p}}\right),
+	\end{equation}
+	as shown by \textcite{Childs_2021}. Furthermore, the authors present additional factors in these complexity related to the number of components in the local Hamiltonian, $L$, and their spectral norm\footnote{For an operator $A$, its spectral norm $||A||$ is defined as its largest singular value.},
+	\begin{equation}
+		n = O\left(\frac{(\sum_{k=1}^{L}||H_k||t)^{1+1/p}}{\epsilon^{1/p}}\right) = O\left(\frac{(L\Lambda t)^{1+1/p}}{\epsilon^{1/p}}\right),
+	\end{equation}
+	where $\Lambda \equiv \max_k ||H_k||$. This result can be found in corollary 7 of that article - \textbf{verify this!}
+	\begin{algorithm}
+		\caption*{\textbf{Algorithm: Quantum Simulation ($p$th order)}}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:}\\
+			hermitian and local $A = \sum_{k=1}^L A_k$ acting on $2^n$-dimensional system\\
+			$t \in \mathbb{R}$\\
+			$\epsilon > 0$ 
+			\STATE \textbf{Outputs:} $U$, s.t. $||U-e^{-iAt}|| \leq \epsilon$
+			\STATE \textbf{Complexity:} $O\left(\frac{(L\Lambda t)^{1+1/p}}{\epsilon^{1/p}}\right)$ trotter steps, with $\Lambda \equiv \max_k ||A_k||$
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item 
+			\end{enumerate}
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{Exponential using QSVT}
+	
+	\subsection{Time-dependent Hamiltonian}
+	
+	\section{Quantum Search}
+	\label{sec:Qsearch}
+	
+	\subsection{Grover's Algorithm}
+	
+	Consider a dataset $T = \{0,1\}^n$ with no structure, and a boolean function $f: \{0,1\}^n \to \{0,1\}$. The set $T$ has $N=2^n$ elements, and let's suppose there is only one $i^* \in T$ which satisfies $f$, i.e. $f(i)=1$ if and only if $i=i^*$. One would like to find that instance $i^*$, when there is no more information about $f$ except that coming from evaluating it on the domain elements -  we think of $f$ as a black-box. Due to the structure absence in the problem, the best we can do classically is to take instances from $T$ and evaluate $f$ until we find the one satisfying $f$. Even if we want to reach to the correct answer with a probability of say $1/2$, we must probe more than half of all instances. Therefore, classically speaking, finding a solution that satisfies $f$ takes $\mathcal{O}(N)$ queries to $f$.
+	
+	 
+	In 1996, \textcite{grover1996} came up with a quantum algorithm to solve this problem, which became known as Grover's algorithm. In Grover's scheme, there is an unitary operator $$O_f |i\rangle = (-1)^{f(i)}|i\rangle$$ which plays the role of the function black-box in the classical setup. It is possible to construct such a quantum oracle from $f$ due to the quantum parallelism feature of quantum computation, as explain by \textcite{Nielsen_Chuang_2010}. The Grover's algorithm can be explained as follows:
+	\\
+	\\ 
+	Consider a superposition of all elements in the domain $T$, $$|\psi\rangle = H^{\otimes n} |0\rangle = \frac{1}{\sqrt{N}}\sum_{i = 0}^{N-1} |i\rangle$$ which can be written as $$|\psi\rangle =  \sin \theta |good\rangle +  \cos \theta |bad\rangle$$ where we have defined
+	$$
+	\begin{cases}
+		|good\rangle = |i^*\rangle,\\
+		|bad\rangle = \frac{1}{\sqrt{N-1}}\sum_{i: f(i)=0} |i\rangle,\\
+		\sin \theta = \frac{1}{\sqrt{N}}
+	\end{cases}
+	$$
+	
+	The good state encodes the solution we are searching for. A measurement over the state $|\psi\rangle$ will outcome the desired state with probability $p = 1/N$. The expected number of measurements, $\mathbb{E}[K]$, that one needs in order to obtain the good state is 
+	
+	$$\mathbb{E}[K] = \sum_{k=0}^{\infty}p (1-p)^{k-1}k = \frac{1}{p}$$
+	
+	So it takes $\mathcal{O}(N)$ measurements over $|\psi\rangle$ until we obtain the good solution. This was not hard to predict since all we are doing is to a follow a classical strategy of randomly probing different elements of the domain.
+	
+	The main idea behind the algorithm is to use the quantum oracle $O_f$ to mark the good state with a minus sign in its phase relative to bad state's phase, and then use destructive interference to amplify the probability of measuring the good state. We accomplish this with the following unitary operator $$G = R O_f = (2|\psi\rangle \langle \psi|-I)O_f$$ which acts in the initial state as follows
+	\begin{align*}
+		G|\psi\rangle &= |good\rangle=(2|\psi_0\rangle \langle \psi_0|-I) (-\sin \theta |good\rangle +  \cos \theta |bad\rangle)\\
+		&=(-2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta)|good\rangle + (2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta)|bad\rangle
+	\end{align*}
+	which seems to have very complicated amplitudes, however these can be simplify by noticing that the amplitude of the bad state can be written as:
+	$$2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta = 2\cos \theta \cos 2\theta - \cos \theta = \cos 3\theta$$
+	where the last equality is easily justified by the recursive definition of the Chebyshev polynomials of the first kind $$T_n(x) = 2xT_{n-1}(x) - T_{n-2}(x), \text{ with } T_n( cos\theta) = \cos n\theta.$$ Analogously, for the amplitude of the good state we have: 
+	$$
+		- 2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta = 2 \cos\theta  \sin 2\theta - 2\sin \theta = \sin 3\theta,
+	$$
+	where this time we used the recursive definition of the Chebyshev polynomials of the second kind $$U_n(x) = 2xU_{n-1}(x) - U_{n-2}(x), \text{ with } U_n(\cos\theta) \sin \theta= \sin (n+1)\theta.$$ We can then write $$G|\psi\rangle = \sin 3\theta |good\rangle + \cos 3\theta |bad\rangle. $$ Assuming $\theta$ small ($N$ is large), we conclude that we have increased the amplitude of the good state by acting with $G$ on the state $|\psi\rangle$. We can proceed by applying $G$ successively and continue amplifying the desired amplitude. To justify this one only needs to notice that $G$ consists of two successive reflections in the Hilbert space where $|\psi\rangle$ lives: $O_f$ reflects about the bad state, and $R$ reflects about the the direction defined by $|\psi\rangle$. Since the reflection axis are not parallel, their joint action can be interpreted as a rotation. Also notice that $G$ leaves the subspace spanned by the basis $\mathcal{B} = \{|bad\rangle, |good\rangle\}$ invariant. In this subspace, $G$ has the following form
+	$$G|_\mathcal{B} = 
+	\begin{bmatrix}
+		\cos(2\theta) & -\sin(2\theta) \\
+		\sin(2\theta) & \cos(2\theta) \\
+	\end{bmatrix}
+	$$ 
+	which precisely coincides with a rotation by $2\theta$ (counterclockwise) in this 2-dimensional space. Consequently, we can write the resulting state after $k$ application of $G$ as 
+	$$G^k |\psi\rangle = \sin(2k+1)\theta |good\rangle +  \cos(2k+1)\theta |bad\rangle
+	$$
+	Then, in order to maximize the probability of measuring the good solution we must ensure $\sin (2k+1)\theta \sim 1$, what implies $k \sim \frac{\pi}{4} \theta^{-1} $. Under the assumption of small $\theta$ we have $\sin\theta = \mathcal{O}(\theta)$, so then we obtain $$k = \mathcal{O}(\sqrt{N})$$ applications of $G$, each of which uses one query to the quantum oracle $O_f$.
+	
+	\begin{theorem}(\textcite{grover1996})
+		Let $f:\{0,1\}^n \to \{0,1\}$ be a boolean function, and $x^* \in \{0,1\}^n$ such that $f(x)=1$ if and only if $x=x^*$. It is possible to find one input that satisfies $f$ with $\mathcal{O}(\sqrt{N})$ quantum queries to $O_f$.
+	\end{theorem}
+	
+	Later on, \textcite{Boyer1998} generalized this result when there are more than one instance in $T$ satisfying $f$. More specifically, suppose the number of elements satisfying $f$ is known and equal do $M < N$. Then, the objective is to find one of these elements, which we can refer to as solutions of $f$. To do this, one directly employs the Grover's search routine in order to prepare a state for which the probability of measuring a solution is $\mathcal{O}(1)$. To avoid 
+	
+	\begin{theorem}(\textcite{Boyer1998})
+		Let $f:\{0,1\}^n \to \{0,1\}$ be a boolean function, and $M$ the number of inputs $x \in \{0,1\}^n$ for which $f$ is satisfied, i.e. $t = |\{x \in \{0,1\}^n : f(x) = 1 \}|$. It is possible to find one input that satisfies $f$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries of $O_f$.
+	\end{theorem}
+	\subsubsection{Grover's Algorithm is Optimal}
+	\subsection{Quantum Search using QSVT}
+	
+	\subsection{Quantum Minimum Finding}
+	\textcite{durr1999}
+	\subsection{Quantum Amplitude Amplification}
+	\label{sec:QAAmp}
+	
+	\section{Solving Linear Systems}
+	\subsection{The HHL Algorithm}
+	The HHL (named after Harrow, Hassidim and Lloyd) aims to be an efficient algorithm to ``solve'' a system of $N$ linear equations, i.e. given a $N \times N $ matrix $A$ and a $N$-dimensional vector $\vec{b}$ find a $N$-dimensional vector $\vec{x}$ s.t. $A\vec{x} = \vec{b}$. Of course, if $A$ is invertible, the solution for this system is unique and simply given by $\vec{x} = A^{-1}\vec{b}$. The case in which $A$ is invertible is the target of this algorithm. Indeed, the main objective of this algorithm is not to determine all the components of $\vec{x}$ in some basis, as the classical algorithms normally do, but instead prepare a state $|x\rangle$, with those components of $\vec{x}$ codified in the amplitudes of the state:
+	\begin{equation}
+		\vec{x} = \sum_{i=1}^N x_i \hat{e}_i \rightarrow |x\rangle = \sum_{i=1}^N \frac{x_i}{||\vec{x}||_2} |i\rangle.
+	\end{equation}
+	There are classical algorithms that solve the system at least in time $O(N)$ - it is needed at least $N$ steps to write each one of the $N$ components of the vector. Since this quantum algorithm aims to be more efficient than the classical solvers known at that time, the objective is not to write $\vec{x}$, but to compute some expectation value of some operator $M$ over $|x\rangle$, i.e. $\langle x | M | x \rangle$. We are going to explain how the algorithm works, concerning about the assumptions and conditions imposed to the inputs.
+	
+	We will first present a modified version of the original HHL, presenting small differences on the condition put over the matrix $A$ and in the preparation of the state to preform the QPE subroutine. These are just details, and the core of the algorithm is essentially maintained.
+	
+	We start by stating that the $N \times N$ matrix $A$ should be Hermitian (so $e^{iA}$ is unitary), invertible, and local, meaning that it can be written as a sum of components $A_k$ acting on subspaces of smaller dimension $A = \sum_{k=1}^{L} A_k$. An important factor for the algorithm stability is the \textit{condition number} of $A$, labeled as $\kappa$, the ratio between the greatest and the smallest singular values of $A$. If $\kappa$ is large, it means that $A$ is close to be non-invertible \footnote{non-invertible matrices have infinite condition number}, and the solution become less stable. Under this conditions $A$ is said to be ``ill-conditioned'' - this case will be treated later. Without loss of generality, it is assumed that the singular values of $A$ are in $[1/\kappa,1]$ - one can always rescale $A$ by its maximum eigenvalue. It will be also assumed that we have access to an oracle $O_b$ capable of creating the state $|b\rangle$ encoding the vector $\vec{b}$:
+	\begin{equation}
+		O_b |0\rangle = |b\rangle,
+	\end{equation}
+	such that,
+	\begin{equation}
+		\vec{b} = \sum_{i=1}^N b_i \hat{e}_i \rightarrow |b\rangle = \sum_{i=1}^N \frac{b_i}{||\vec{b}||_2} |i\rangle,
+	\end{equation}
+	so the HHL algorithm could be thought of as a subroutine of a larger algorithm capable of producing $|b\rangle$. 
+	
+	An intuition about the algorithm is the following: a direct way of finding $\vec{x}$ is from the inversion of $A$. One of the simplest forms of inverting $A$ is to numerically invert its eigenvalues. However, in the domain of classical computation, inverting a matrix is costly (typically $O(N^3)$ for a general matrix). In quantum computation, we can take advantage of the possibility of describing the system in the eigenbasis of $A$. Let $\{|u_1\rangle, \dots,  |u_2\rangle\}$ be the eigenbasis of $A$, such that,
+	\begin{equation}
+		A|u_i\rangle = \lambda_i |u_i\rangle, \ \lambda_i \in \mathbb{R},
+	\end{equation}
+	and  $|b\rangle$ in this eigenbasis is,
+	\begin{equation}
+		|b\rangle = \sum_{i=1}^N \frac{b_i}{||\vec{b}||_2} |i\rangle = \sum_{i=1}^N \beta_i |u_i\rangle, \ \text{with } \sum_{i=1}^N |\beta_i|^2 = 1
+	\end{equation}
+	It is possible to estimate the eigenvalues of an unitary matrix, $U$, with the use of the QPE (see section \ref{sec:QPE}). Once $A$ is Hermitian, we can define $U = e^{2\pi iA}$, which is unitary, and estimate the eigenvalues of $A$. Then it is necessary to invert this eigenvalues, and to preform a controlled operation so they became factors in the amplitudes of $|b\rangle$, giving something similar to,
+	\begin{equation}
+		|x\rangle = \frac{1}{\mathcal{N}}\sum_{i=1}^N \frac{\beta_i}{\lambda_i} |u_i\rangle, \ \text{with } \mathcal{N} \equiv \sqrt{\sum_{i=1}^N \frac{|\beta_i|^2}{\lambda_i^2}}
+	\end{equation}
+	concluding the algorithm. At the end we will not recover exactly this state, but an approximation of it, and with some probability of success. We  will label the final state of this algorithm as $|\tilde{x}\rangle$, given by,
+	\begin{equation}
+		|\tilde{x}\rangle = \frac{1}{\tilde{\mathcal{N}}}\sum_{i=1}^N \frac{\beta_i}{\tilde{\lambda}_i} |u_i\rangle, \ \text{with } \tilde{\mathcal{N}} \equiv \sqrt{\sum_{i=1}^N \frac{|\beta_i|^2}{\tilde{\lambda}_i^2}},
+	\end{equation}
+	with $\tilde{\lambda}_i$ the resultant estimate of the eigenvalues by the QPE. It is desired to obtained $|\tilde{x}\rangle$ with a probability $p$, with a deviation from $|x\rangle$ up to at most an error, $\epsilon$,
+	\begin{equation}
+		|||\tilde{x}\rangle - |x\rangle||_2 \leq \epsilon.
+	\end{equation}
+	Nextly, We will present a detailed description of the algorithm, including the intermediate calculations, so then we are able to analyze its complexity. As in any quantum algorithm, we start with all registers initiated at state $|0\rangle$ - the number of registers needed is not important so far. The oracle $O_b$ is applied creating the state
+	\begin{equation}
+		|0\rangle|b\rangle=  \sum_{i=1}^N \beta_i |0\rangle|u_i\rangle , \ O(1)
+	\end{equation}
+	with a cost $O(1)$ (1 query to the oracle). For simplicity we will omit the empty register from following equations. Then, we start employing the QPE subroutine by applying $t$ Hadamard gates to $t$ empty registers, where $t$ is the number bits used to write the approximation of each eigenvalue of $A$, 
+	\begin{equation}
+		\frac{1}{\sqrt{T}}\sum_{\tau = 0}^{T - 1} \sum_{i=1}^N \beta_i |\tau\rangle  |u_i\rangle , \ O(t)
+	\end{equation}
+	with $T = 2^t$. This step needs to implement $O(t)$ single-qubit gates. Let's say we want to estimate each $\lambda_i$ up to an error $\epsilon_\lambda$, with probability at least $1-\delta$. The next step of QPE is to apply the controlled-$U^\tau$ gates, which will give
+	\begin{subequations}
+		\begin{align}
+			&\left(\sum_{\tau' = 0}^{T-1} |\tau'\rangle\langle\tau'| \otimes e^{2\pi i A \tau} \right)\frac{1}{\sqrt{T}}\sum_{\tau = 0}^{T - 1} \sum_{i=1}^N \beta_i  |\tau\rangle  |u_i\rangle = \\
+			=& \frac{1}{\sqrt{T}}\sum_{\tau = 0}^{T - 1} \sum_{i=1}^N \beta_i e^{2\pi i \lambda_i \tau}|\tau\rangle |u_i\rangle,
+		\end{align}
+	\end{subequations}
+	the subtlety here is how can we create $e^{2\pi i A}$. In these notes we will do it using the quantum simulation algorithm, as exposed in section \ref{sec:QS}. It is possible once we assumed $A$ to be local. As anticipated, if $A$ can be written as $A = \sum_{k=1}^L A_k$, where $L = O(\text{poly}(\log N))$, and $\Lambda = \max_k ||A_k|| = 1$, then the complexity of creating $U$ s.t $||U-e^{2\pi i A}|| \leq \epsilon_{\text{Trotter}}$, using a $p$-th order Suzuki formula, is 
+	\begin{equation}
+		O\left(\frac{\text{poly}(\log N)}{\epsilon_{\text{Trotter}}^{1/p}}\right).
+	\end{equation}
+	It is important to notice that the QPE routine is estimating the eigenvalues of $U$, and not the actual eigenvalues of $A$. Let's say that the QPE estimate the eigenvalues of $U$ with an error $\epsilon_{\text{QPE}}$, with high probability of success (normally $2/3$). Then the cost of the first part of QPE is 
+	\begin{equation}
+		O\left(\frac{\text{poly}(\log N)}{\epsilon_{\text{Trotter}}^{1/p}} \frac{1}{ \epsilon_{\text{QPE} }} \right).
+	\end{equation}
+	It is relevant to understand how $\epsilon_{\text{Trotter}}$ and should $\epsilon_{\text{QPE}}$ relate with $\epsilon_\lambda$, so the accuracy in the full process of estimate the actual eigenvalues of $A$ is not compromised. For this effect, it is possible to show that $\epsilon_{\text{Trotter}}=O(\epsilon_\lambda)$ and $\epsilon_{\text{QPE}}=O(\epsilon_\lambda)$ (see appendix \ref{app:error}). So the previous complexity can be written as,
+	\begin{equation}
+		O\left(\frac{\text{poly}(\log N)}{\epsilon_\lambda^{1/p + 1}} \right)
+	\end{equation}
+	The second step of the QPE is to apply the inverse Fourier transform on the $t$ qubit register, given origin to
+	\begin{equation}
+		\sum_{k= 0}^{T - 1}  \sum_{i=1}^N \left(\frac{1}{T} \sum_{\tau = 0}^{T - 1} e^{2\pi i (\lambda_i-k/T) \tau} \right) \beta_i |k\rangle |u_i\rangle \equiv \sum_{k= 0}^{T - 1}  \sum_{i=1}^N \alpha_{k,i} \beta_i |k\rangle |u_i\rangle, \ \Theta(t^2)
+	\end{equation}
+	where the register $|k\rangle$ stores the estimate of $\lambda_i$ as $\tilde{\lambda}_k = k/T$. The analysis of the coefficients $\alpha_{k,i}$ from here is completely analogous to that done in section \ref{sec:QPE}. For the special case in which $\lambda_i$ can be written with $t$ binary digits, we know that $\alpha_{k,i} = 1 \delta_{\lambda_i , k/T}$. The inverse Fourier transform as a cost of $\Theta(t^2)$. Using equation (\ref{eq:qpe_nbits}) this can be expressed as $\Theta(\log ^2 \epsilon_\lambda ^{-1})$, which is negligible when compared to the cost of the QPE's first part. 
+	
+	The next step is to preform some classical operations in empty registers controlled by the register $|k\rangle$, namely,
+	\begin{itemize}
+		\item[] long product, $O(\log ^2 \epsilon_\lambda ^{-1})$, $\tilde{\lambda}_k = \lambda_k + \epsilon_\lambda $, with $a < 1$, and $C \equiv a/\kappa$, 
+		\begin{equation}
+			|k\rangle  |0\rangle \rightarrow |k\rangle  \bigg |\frac{\kappa}{a} \frac{k}{T} \bigg \rangle \equiv |k\rangle |\tilde{\lambda}_k / C \rangle;
+		\end{equation}
+		\item[] long division, $O(\log ^2 \epsilon_\lambda ^{-1})$, $1/\tilde{\lambda}_k = 1/\lambda_k + \epsilon^k_{1/\lambda}$, with $\epsilon^k_{1/\lambda} = \lambda^{-2}_k\epsilon_\lambda $,
+		\begin{equation}
+			|\tilde{\lambda}_k / C \rangle |0\rangle  \xrightarrow{}  |\tilde{\lambda}_k / C \rangle  |C / \tilde{\lambda}_k \rangle;
+		\end{equation}
+		\item[] arcsin, $O\left( \frac{\log^2\epsilon_{1/\lambda}^{-1}}{\sqrt{\epsilon_{1/\lambda}}} \right)$, $\arcsin (C / \tilde{\lambda}_k) = \arcsin (C / \tilde{\lambda}_k) + \epsilon^k_{\text{arc}}$, with  $\epsilon^k_{\text{arc}} = \frac{C}{\sqrt{1-(C/\lambda_k)^2}} \epsilon^k_{1/\lambda}$,
+		\begin{equation}
+			|C/\tilde{\lambda}_k \rangle |0\rangle = |C/\tilde{\lambda}_k \rangle |\arcsin (C/\tilde{\lambda}_k) \rangle;
+		\end{equation}
+		\item[] c-$R_y(2 \arcsin(C/\tilde{\lambda}_k))$, $O\left(\log\epsilon_{arc}^{-1}\right)$, $1/\tilde{\lambda}_k = 1/\lambda_k + \epsilon^k_{1/\lambda}$,
+		\begin{equation}
+			|\arcsin (C/\tilde{\lambda}_k) \rangle |0\rangle =  |\arcsin (C/\tilde{\lambda}_k) \rangle  \left(\sqrt{1-\left( \frac{C}{\tilde{\lambda}_k} \right)^2}|0\rangle +  \frac{C}{\tilde{\lambda}_k} |1\rangle \right).
+		\end{equation}
+	\end{itemize}
+	
+	Performing the uncompute over all intermediate registers, we end up with the following state,
+	\begin{equation}
+		\sum_{k= 0}^{T - 1}  \sum_{i=1}^N \alpha_{k,i} \beta_i |k\rangle |u_i\rangle \left(\sqrt{1-\left( \frac{C}{\tilde{\lambda}_k} \right)^2}|0\rangle +  \frac{C}{\tilde{\lambda}_k} |1\rangle \right).
+	\end{equation}
+	Then we will proceed by applying the inverse QPE to uncompute the register $|k\rangle$
+	
+	
+	For simplicity, let's now assume that the QPE was exact, i.e each $\lambda_i$ has a binary expansion with exactly $t$ bits, which allows us to write,
+	\begin{equation}
+		\sum_{i=1}^N \beta_i |i\rangle |u_i\rangle \left(\sqrt{1-\left( \frac{C}{\lambda}_i \right)^2}|0\rangle +  \frac{C}{\lambda}_i |1\rangle \right).
+	\end{equation}
+	Applying the inverse QPE, starting from the QFT,
+	\begin{equation}
+		\sum_{i=1}^N \beta_i\frac{1}{\sqrt{T}} \sum_{j=0}^{T-1} e^{2 \pi i ji /T} |j\rangle|u_i\rangle \left(\sqrt{1-\left( \frac{C}{\lambda}_i \right)^2}|0\rangle +  \frac{C}{\lambda}_i |1\rangle \right),
+	\end{equation}
+	is then the controlled-$(U^\dagger)^j$ gates,
+	\begin{equation}
+		\sum_{i=1}^N \beta_i \frac{1}{\sqrt{T}} \sum_{j=0}^{T-1} e^{- 2 \pi i (\lambda_i - i/T)j} |j\rangle |u_i\rangle \left(\sqrt{1-\left( \frac{C}{\lambda}_i \right)^2}|0\rangle +  \frac{C}{\lambda}_i |1\rangle \right),
+	\end{equation}
+	but since $\lambda_i = i/T$ (exact QPE),
+	\begin{equation}
+		\sum_{i=1}^N \beta_i \left(\frac{1}{\sqrt{T}} \sum_{j=0}^{T-1} |j\rangle\right) |u_i\rangle \left(\sqrt{1-\left( \frac{C}{\lambda}_i \right)^2}|0\rangle +  \frac{C}{\lambda}_i |1\rangle \right),
+	\end{equation}
+	and the Hadamard gates to finish,
+	\begin{equation}
+		\sum_{i=1}^N \beta_i |u_i\rangle \left(\sqrt{1-\left( \frac{C}{\lambda}_i \right)^2}|0\rangle +  \frac{C}{\lambda}_i |1\rangle \right),
+	\end{equation}
+	We finally measure the last register, obtaining $|1\rangle$ with probability,
+	\begin{equation}
+		p = \sum_{i=1}^N C^2 \frac{|\beta_i|^2}{\lambda_i^2} \geq \frac{a^2 }{\kappa^2},
+	\end{equation}
+	resulting in the final state,
+	\begin{equation}
+		|x\rangle = \frac{1}{\mathcal{N}}\sum_{i=1}^N  \frac{\beta_i}{\lambda_i} |u_i\rangle , \ \text{with } \mathcal{N} = \sqrt{\sum_{i=1}^N  \frac{|\beta_i|^2}{\lambda^2_i} }.
+	\end{equation}
+	If the QPE was not exact, then we would get as final state the following,
+	\begin{equation}
+		|\tilde{x}\rangle = \frac{1}{\tilde{\mathcal{N}}}\sum_{i=1}^N  \frac{\beta_i}{\tilde{\lambda}_i} |u_i\rangle , \ \text{with } \mathcal{N} = \sqrt{\sum_{i=1}^N  \frac{|\beta_i|^2}{\tilde{\lambda}^2_i} },
+	\end{equation}
+	apart from some garbage. In this state, $\tilde{\lambda}_i$ are estimates of the eigenvalues of $A$ resultant from the QPE process, verifying $|\tilde{\lambda}_i - \lambda_i| \leq \epsilon_\lambda$.
+	
+	The state obtained after the measurement is our estimate of the state encoding the solution of the system, $|x\rangle$. Now we want to bound the error in the steps of this algorithm, so that the final error in the desired state obeys to the upper bound $\epsilon$, given as input of the algorithm. For this we can note that,
+	\begin{subequations}
+		\begin{align}
+			|| |x\rangle - |\tilde{x}\rangle||_2 &= \bigg| \bigg| \sum_{i=1}^N \beta_i \left(\frac{1}{\lambda_i} \frac{1}{\mathcal{N}} - \frac{1}{\tilde{\mathcal{N}}}\frac{1}{\tilde{\lambda_i}}\right) |i\rangle \bigg|\bigg|_2 \leq \\
+			&\leq \frac{2}{\mathcal{N}} \sqrt{\sum_{i=1}^{N} |\beta_i|^2 \left(\frac{1}{\lambda_i}-\frac{1}{\tilde{\lambda}_i} \right)^2 } = \\
+			&= \frac{2}{\mathcal{N}} \sqrt{\sum_{i=1}^{N} \frac{|\beta_i|^2}{\lambda_i^2} \left(\frac{1/\lambda_i-1/\tilde{\lambda}_i}{1/\lambda_i} \right)^2 } \leq \\
+			&\leq 2 \max_i(\lambda_i \epsilon^i_{1/\lambda}) = 2 \max_i\left(\frac{\epsilon_\lambda}{\lambda_i}\right) = 2 \epsilon_\lambda \kappa. \\
+		\end{align}
+	\end{subequations}
+	Since we want to estimate the state codifying the solution up to an error $\epsilon$, we conclude that the error in the QPE must be such that $\epsilon_\lambda = O(\epsilon/\kappa)$. To get the desired estimate we should repeat the process, creating the state before the measurement, about $1/p$ times. After this analysis, since the most costly part is the QPE + Hamiltonian Simulation subroutine, the complexity of HHL is given by,
+	\begin{equation}
+		O\left(\frac{\text{poly}(\log N) k^{1+1/p}}{\epsilon^{1+1/p}} \frac{1}{p}\right) = O\left(\frac{\text{poly}(\log N)  k^{3+1/p}}{\epsilon^{1+1/p}} \right).
+	\end{equation}
+	With Quantum Amplitude Amplification (see section \ref{sec:QAA}), we can reduce the number of times needed to create the state before the measurement to $1/\sqrt{p}$, so the final complexity of HHL is, - \textbf{verify this!}
+	\begin{equation}
+		O\left(\frac{\text{poly}(\log N) k^{2+1/p}}{\epsilon^{1+1/p}}\right)
+	\end{equation}
+	
+	\begin{algorithm}
+		\caption*{\textbf{QAlgorithm: HHL (w/ Trotter)}}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:}\\
+			$O_b$ s.t. $O_b|0\rangle = |b\rangle$\\
+			$A$ Hermitian, invertible and local $N \times N$ matrix s.t. $A = \sum_{k=1}^L A_k$\\
+			condition number $\kappa$ finite\\
+			error $\epsilon > 0 $
+			
+			\STATE \textbf{Outputs:}\\
+			$|\tilde{x}\rangle$, s.t. $|||x\rangle-|\tilde{x}\rangle||_2 \leq \epsilon$
+			
+			\STATE \textbf{Complexity:} $O\left(\frac{\text{poly}(\log N) k^{2+1/p}}{\epsilon^{1+1/p}}\right)$
+			\STATE \textbf{Procedure:}
+			\begin{enumerate}
+				\item $\text{initial state: } |0\rangle $
+				\item $\xrightarrow{O_b}   |b\rangle$
+				\item $\xrightarrow{\text{QPE}} \sum_{i=1}^N \beta_i  |\tilde{\lambda_i}\rangle |u_i\rangle|0\rangle$
+				\item $\xrightarrow{}   \sum_{i=1}^N \beta_i  |\tilde{\lambda_i}\rangle |u_i\rangle |\arcsin(C/\tilde{\lambda_i})\rangle$
+				\item $\xrightarrow{\text{c-}R_y}   \sum_{i=1}^N \beta_i  |\tilde{\lambda_i}\rangle |u_i\rangle  |\arcsin(C/\tilde{\lambda_i})\rangle  \left(\sqrt{1-\left(\frac{C}{\tilde{\lambda_i}}\right)^2}|0\rangle + \frac{C}{\tilde{\lambda_i}}|1\rangle\right)$\
+				\item $\xrightarrow{}   \sum_{i=1}^N \beta_i  |\tilde{\lambda_i}\rangle |u_i\rangle  \left(\sqrt{1-\left(\frac{C}{\tilde{\lambda_i}}\right)^2}|0\rangle + \frac{a}{\kappa\tilde{\lambda_i}}|1\rangle\right)$
+				\item $\xrightarrow{\text{QPE}^\dagger}   \sum_{i=1}^N \beta_i  |u_i\rangle \left(\sqrt{1-\left(\frac{C}{\tilde{\lambda_i}}\right)^2}|0\rangle + \frac{C}{\tilde{\lambda_i}}|1\rangle\right)$
+				\item Measure the last register. If the measurement output is $|1\rangle$, then the resulting state is
+				$$\frac{1}{\sqrt{\sum_{i=1}^{N} |\beta_i|^2/\tilde{\lambda}_i^2}}\sum_{i=1}^N  \frac{\beta_i}{\tilde{\lambda_i}} |u_i\rangle$$ with probability  $p \geq C^2 = a^2/\kappa^2$
+			\end{enumerate}
+			
+			
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{Inverse Matrix using QSVT}
+	
+	\section{Quantum Walks}
+	\appendix
+	\section*{Appendix}
+	\addcontentsline{toc}{section}{Appendix}
+	
+	\section{Asymptotic Notation}
+	\label{app:asymptotic}
+	The asymptotic notation is used to describe how a certain algorithm scales with respect to another quantity (e.g., the size of the input, the size of the quantum circuit, the number of queries, etc.), and it consists of three tools (\textcite{Nielsen_Chuang_2010}). Suppose $f(n)$ and $g(n)$ are functions on the non-negative integers:
+	\begin{itemize}
+		\item[] The $O$ – used to set \textit{upper bounds}. 
+		One says $f(n)$ is $O(g(n))$, if there are constants $n_0$ and $c$ such that for $n > n_0$, $f(n) \leq cg(n)$. It is useful to study the worst-case behavior of algorithms;
+		\item[] The $\Omega$ – used to set \textit{lower bounds}.
+		One says $f(n)$ is $\Omega(g(n))$, if there are constants $n_0$ and $c$ such that for $n > n_0$, $f(n) \geq cg(n)$;
+		\item[] The $\Theta$ – same asymptotic behavior.
+		One says $f(n)$ is $\Theta(g(n))$, if it is both $O(g(n))$ and $\Omega(g(n))$.
+	\end{itemize}
+	
+	\section{Pauli sets}
+	\label{sec:appPauli}
+	The set of Pauli matrices $S_1 = \{\sigma_0, \sigma_1, \sigma_2, \sigma_3 \}$ constitutes a complete basis of $2\times2$ complex matrices. This is true since these four matrices are linearly independent, i.e. $\vec{n} \cdot \vec{\sigma} = 0 \Rightarrow \vec{n} = 0$. Any matrix $A$ can be written as $A = \vec{a} \cdot \vec{\sigma}$, with $a_i = \frac{1}{2}\text{Tr}(A\sigma_i)$ - for an Hermitian $2\times2$ matrix, it is easy to see that we must have $\vec{a} \in \mathbb{R}^4 $. Automatically, the set $ S_n = \{ \sigma_{i_1} \otimes \sigma_{i_2} \otimes \dots \otimes \sigma_{i_n}, i_1,i_2,\dots, i_n = 0,1,2,3\}$ is a complete basis for $2^n \times 2^n$ matrices. The set has $4^n$ different matrices - which is the number of entries of a $2^n \times 2^n$ matrix - and, moreover, they are also linearly independent. To see it, let's assume that they are linearly dependent, so there is $\vec{a} \in \mathbb{C}^{4^n}$, different from zero, such that - \textbf{verify this}
+	\begin{equation}
+		a_0 (\sigma_0 \otimes \sigma_0 \otimes \dots \otimes \sigma_0) + a_1 (\sigma_1 \otimes \sigma_0 \otimes \dots \otimes \sigma_0) + \dots + a_{4^n-1} (\sigma_3 \otimes \sigma_3 \otimes \dots \otimes \sigma_3) = 0,
+	\end{equation}
+	which can be written as,
+	\begin{equation}
+		(\vec{b}_0 \cdot \vec{\sigma}) \otimes  (\vec{b}_1 \cdot \vec{\sigma}) \otimes \dots  \otimes(\vec{b}_{n-1} \cdot \vec{\sigma})= 0,
+	\end{equation}
+	with $\vec{b}_i \neq 0$ in general. This implies that, for some $i$, $\vec{b}_i \cdot \vec{\sigma} = 0$,  implying that the matrices in the Pauli set are linearly dependent,  which is not true. Therefore any $2^n \times 2^n$ matrix $A$ can be written as $A = \vec{a} \cdot \vec{P}$, where $\vec{P} = \sum_{i=0}^{4^n - 1} P_i \hat{e}_i$, for $P_i \in S_n$. Similar to what happens in the $n=1$ case, the components of $\vec{a}$ are given by $a_i = \frac{1}{2}\text{Tr}(AP_i)$.
+	
+	\section{Baker-Campbell-Hausdorff Formula}
+	\label{app:BCHformula}
+	Given to operators $A$ and $B$. Let's define $F(\lambda) = e^{A\lambda}e^{B\lambda}$, it is possible to derive it in order to $\lambda$:
+	\begin{subequations}
+		\begin{align}
+			\frac{d}{d\lambda} F(\lambda) &= Ae^{A\lambda}e^{B\lambda} + e^{A\lambda}Be^{B\lambda} \\
+			&= \left(A+ e^{A\lambda}Be^{-A\lambda}\right)F(\lambda)\\
+			&= \left(A+\sum_{n=0}^{\infty} \frac{\lambda^n}{n!} [A, B]^{(n)}\right)F(\lambda) \equiv X(\lambda)F(\lambda), \ X(\lambda) \equiv A+\sum_{n=0}^{\infty} \frac{\lambda^n}{n!} [A, B]^{(n)},\\
+			\rightarrow F(\lambda) &= F(0) + \int_0^{\lambda} d\lambda_1 X(\lambda_1)F(\lambda_1) \\
+			&= 1 + \int_0^{\lambda} d\lambda_1 X(\lambda_1) + \int_0^{\lambda}\int_0^{\lambda_1} d\lambda_1 d\lambda_2 X(\lambda_1)X(\lambda_2) + \dots \\
+			&= 1 + \int_0^{\lambda} d\lambda_1 X(\lambda_1) + \frac{1}{2}\int_0^{\lambda}\int_0^{\lambda} d\lambda_1 d\lambda_2 T[X(\lambda_1)X(\lambda_2)]+ \dots \\
+			&= 1 + \sum_{n=1}^{\infty} \int_0^\lambda d\lambda_1 \dots \int_0^\lambda  d\lambda_n T[X(\lambda_1)\dots X(\lambda_n)] = \\
+			&= T\left[1 + \sum_{n=1}^{\infty} \int_0^\lambda d\lambda_1 \dots \int_0^\lambda  d\lambda_n X(\lambda_1)\dots X(\lambda_n)\right] \equiv\\
+			&\equiv T\left[\exp \left(\int_0^\lambda d\lambda' X(\lambda') \right)\right],
+		\end{align}
+	\end{subequations}
+	where $T[X(t_1)X(t_2)] = X(t_1)X(t_2)\Theta(t_1-t_2) - X(t_2)X(t_1)\Theta(t_2-t_1)$ is the time-ordering operator. It is possible to expand the time-ordered exponential into a \href{https://en.wikipedia.org/wiki/Magnus_expansion#Magnus_approach_and_its_interpretation}{Magnus series}.
+	\begin{equation}
+		T\left[\exp \left(\int_0^\lambda d\lambda' X(\lambda') \right)\right] = e^{\Omega(\lambda)},
+	\end{equation}
+	where,
+	\begin{equation}
+		\Omega(\lambda) = \sum_{k=1}^{\infty} \Omega_k(\lambda).
+	\end{equation}
+	The first term is, in this case,
+	\begin{subequations}
+		\begin{align}
+			\Omega_1(\lambda) &= \int_0^\lambda d\lambda_1 X(\lambda_1) \\
+			&= \int_0^\lambda d\lambda_1 \left(A+\sum_{n=0}^{\infty} \frac{\lambda_1^n}{n!} [A, B]^{(n)}\right)\\
+			&= A\lambda + B\lambda + \frac{\lambda^2}{2}[A,B] + \frac{\lambda^3}{6}[A,[A,B]] + \dots
+		\end{align}
+	\end{subequations}
+	while the second term is,
+	\begin{subequations}
+		\begin{align}
+			\Omega_2(\lambda) &= -\frac{1}{2} \int_0^\lambda d\lambda_1 \int_0^{\lambda_1} d\lambda_2 [X(\lambda_1),X(\lambda_2)] \\
+			&= -\frac{\lambda^2}{12}\left([A,[A,B]] - [B,[B,A]]\right) + \dots
+		\end{align}
+	\end{subequations}
+	Therefore, we can write,
+	\begin{equation}
+		e^{A}e^{B} = F(1) = e^{\Omega_1(1) + \Omega_2(1) + \dots} = e^{ A+B + \frac{1}{2}[A,B]+ \frac{1}{12}[A,[A,B]] + \frac{1}{12}[B,[B,A]] + \dots}
+	\end{equation}
+	which is known as \textit{Baker-Campbell-Hausdorff formula}.
+	On the first line of the proof we used that,
+	\begin{equation}
+		e^A B e^{-A} = \sum_{n=0}^{\infty} \frac{1}{n!} [A, B]^{(n)}, \ \text{with } [A, B]^{(n)} = [A,[A,\dots [A,B]]] \ (A \text{ appearing } n \text{ times}),
+	\end{equation}
+	which can be proved in a similar way by defining $F(\lambda) = e^{A\lambda}B e^{-A\lambda}$ and deriving it,
+	\begin{subequations}
+		\begin{align}
+			\frac{d}{d\lambda} F(\lambda) &=  AF(\lambda) - F(\lambda)A = [A,F(\lambda)],\\
+			\rightarrow F(\lambda) &= F(0) + \int_{0}^\lambda d\lambda_1 [A,F(\lambda_1)]\\
+			&= B + \int_{0}^\lambda d\lambda_1 [A,B] + \int_{0}^\lambda d\lambda_1 \int_{0}^{\lambda_1} d\lambda_2  [A,[A,B]] + \dots \\
+			&= B + \lambda [A,B]+ \frac{\lambda^2}{2}[A,[A,B]] + \dots
+		\end{align}
+	\end{subequations}
+	Therefore we have,
+	\begin{equation}
+		F(1) = e^{A}B e^{-A} =\sum_{n=0}^{\infty} \frac{1}{n!} [A, B]^{(n)}.
+	\end{equation}
+	
+	\section{Swap Operation}
+	\label{sec:appswap}
+	
+	The circuit for the single qubit swap operation is shown in the Figure below, preceded by a the derivation proving that the circuit actually swaps two quantum states in the two registers where the operation acts.
+	\begin{subequations}
+		\begin{align}
+			\text{initial state: } & |a\rangle|b\rangle \\
+			\xrightarrow{CNOT} & |a \rangle|b \oplus a\rangle  \\
+			\xrightarrow{CNOT} & |a \oplus (b \oplus a) \rangle|b \oplus a\rangle = |b\rangle|b \oplus a\rangle \\
+			\xrightarrow{CNOT} & |b\rangle|(b \oplus a) \oplus b\rangle =  |b\rangle|a\rangle
+		\end{align}
+	\end{subequations}
+	\begin{figure}[ht]
+		\centering
+		\scalebox{1.2}{ 
+			\begin{quantikz}
+				\lstick{$\ket{a}$} & \ctrl{1} & \targ{} & \ctrl{1} & \rstick{$\ket{b}$} \\
+				\lstick{$\ket{b}$} & \targ{} & \ctrl{-1} & \targ{} & \rstick{$\ket{a}$}
+			\end{quantikz}
+			$\equiv$
+			\begin{quantikz}
+				\lstick{$\ket{a}$} & \swap{1} & \rstick{$\ket{b}$} \\
+				\lstick{$\ket{b}$} & \targX{} & \rstick{$\ket{a}$}
+			\end{quantikz}
+		}
+		\caption{Single qubit swap operation}
+	\end{figure}
+	To perform the swap operation between two quantum states described by more than one qubit, but both with the same amount of them, one should preform the swap operation between each pair of corresponding qubits from the two states.
+	
+	
+	\section{Controlled Rotation}
+	
+	In this section we present the scheme for performing a rotation in a register controlled by the state of other register. Suppose we have a register prepared in a state $|\theta\rangle \equiv |\theta_1\theta_2 \dots \theta_n\rangle$ with $n$ qubits, and $\theta \in [0,\pi)$ \footnote{Useful when $\theta = \arccos(C)$, which is very common.}. Consider $0.\theta_1\theta_2\dots\theta_n$ as the binary representation of $\frac{\theta}{2\pi} \in [0,1)$, with $\theta_i = 0,1 \ \forall i$.  The controlled rotation acting on this register and another empty register gives,
+	\begin{equation}
+		\text{c-}R_y |\theta\rangle|0\rangle = |\theta\rangle R_y(2\theta)|0\rangle= |\theta\rangle \left(\cos\theta|0\rangle + \sin\theta|1\rangle \right),
+	\end{equation}
+	where $R_y(2\theta)$ is the rotational about the $y$-axis by an angle $2\theta$, with the following representation,
+	\begin{equation}
+		R_y(2\theta) = e^{-i\theta \sigma_y} =
+		\begin{bmatrix}
+			\cos\theta & -\sin\theta \\
+			\sin\theta & \cos\theta
+		\end{bmatrix},
+	\end{equation}
+	for $\sigma_y$ the $y$ Pauli matrix. To preform this rotation we can think of the binary representation of $\theta = \pi \left(\theta_1 2^{-1} + \theta_2 2^{-2}+ \dots \theta_n 2^{-n} \right)$, and perform $R_y$ rotations on the target register controlled by the state of each bit in that expansion, as follows,
+	\begin{subequations}
+		\begin{align}
+			\text{initial state: } & |\theta_1 \theta_2 \dots \theta_n\rangle|0\rangle\\
+			\xrightarrow{\text{c-}R_y(\pi 2^{0})^{(1)}} & |\theta_1 \theta_2 \dots \theta_n\rangle e^{-i \pi \theta_1 2^{-1} \sigma_y }|0\rangle \\
+			\xrightarrow{\text{c-}R_y(\pi 2^{-1})^{(2)}} & |\theta_1 \theta_2 \dots \theta_n\rangle e^{-i \pi (\theta_1 2^{-1} + \theta_2 2^{-2})\sigma_y }|0\rangle \\
+			\vdots \nonumber \\
+			\xrightarrow{\text{c-}R_y(\pi 2^{-n+1})^{(n)}} & |\theta_1 \theta_2 \dots \theta_n\rangle e^{-i \pi(\theta_1 2^{-1} + \theta_2 2^{-2}+ \dots \theta_n 2^{-n})\sigma_y }|0\rangle = |\theta\rangle e^{-i\theta\sigma_y} |0\rangle, \\
+		\end{align}
+	\end{subequations}
+	achieving the desired state. In terms of complexity, this routine uses $n$ controlled $R_y$ gates, each of which can be decomposed with $3$ single qubit gates and $2$ CNOTs, so it is $O(n)$. The circuit representation is shown in the Figure below,
+	\begin{figure}[ht]
+		\centering
+		\scalebox{1.2}{ 
+			\begin{quantikz}
+				\lstick{$\ket{\theta_1}$}  & \ctrl{4} & &\dots&&\rstick{$\ket{\theta_1 }$} \qw \\
+				\lstick{$\ket{\theta_2}$}  & &\ctrl{3}&\dots&&\rstick{$\ket{\theta_2 }$} \qw \\
+				\lstick{$\vdots$}  & & &\dots&&\rstick{$\vdots$} \qw \\
+				\lstick{$\ket{\theta_n}$}  & && \dots& \ctrl{1}& \rstick{$\ket{\theta_n }$} \qw \\
+				\lstick{$\ket{0}$} & \gate{R_y (\pi 2^{0})} & \gate{R_y (\pi 2^{-1})} & \dots & \gate{R_y (\pi 2^{-n+1})}&\rstick{$\cos\theta\ket{0} + \sin\theta\ket{1}$} \qw
+			\end{quantikz}
+		}
+		\caption{Controlled Rotation circuit}
+	\end{figure}
+	
+	\begin{figure}[ht]
+		\centering
+		\scalebox{1.0}{ 
+			\begin{quantikz}
+				& \ctrl{1} & \qw \\
+				& \gate{R_y (\theta)} & \qw
+			\end{quantikz}
+			$\equiv$
+			\begin{quantikz}
+				& &\ctrl{1} & & \ctrl{1}& & &  \qw \\
+				& \gate{R_x (-\pi/2)} &\targ{} & \gate{R_y (\theta/2)} & \targ{}& \gate{R_y (\theta/2)} & \gate{R_x (-\pi/2)} & \qw
+			\end{quantikz}
+		}
+		\caption{Controlled Rotation decomposition}
+	\end{figure}
+	
+	\label{sec:appC}
+	
+	
+	\clearpage
+	
+	\printbibliography[heading=bibintoc]
+\end{document}

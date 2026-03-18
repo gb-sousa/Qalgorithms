@@ -1,0 +1,21 @@
+### Latex ###
+
+## Core latex/pdflatex auxiliary files:
+*.aux
+*.bbl
+*.lof
+*.log
+*.blg
+*.lot
+*.fls
+*.out
+*.toc
+*.fmt
+*.fot
+*.cb
+*.cb2
+.*.lb
+*.synctex.gz
+
+## extre undesired file
+draftNotes.bib
