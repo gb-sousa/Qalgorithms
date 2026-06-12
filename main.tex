@@ -1,6 +1,9 @@
 \documentclass[a4paper, 11pt]{article}
 \input{preamble}
 
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
 \title{\textbf{Notes on Quantum Algorithms}}
 \author{Gonçalo de Sousa\\
 	Departamento de Física e Astronomia\\
@@ -13,13 +16,567 @@
 	
 	\begin{abstract} 
 		\begin{center}
-			Just a collection of notes from my study of quantum algorithms.
+			A collection of notes on quantum algorithms.
 		\end{center} 
 	\end{abstract}
 	
 	\tableofcontents
 	
 	\newpage
+
+	\section{Preliminaries of quantum computation}
+	\subsection{Qubits}
+	\subsection{Quantum circuit model}
+	\subsection{Quantum parallelism}
+	\label{sec:q_par}
+	
+		\section{Quantum search}
+	\label{sec:Qsearch}
+	
+	\subsection{Grover's algorithm}
+	\label{sec:grover}
+	Consider a set $T = \{1,\dots,N\}$ with $N = 2^n$ distinct elements. Each element is represented by a binary string of length $n$. There is function $f$ evaluating elements from $T$ to $\{0,1\}$. It is guaranteed to exist a unique marked element $i_0 \in T$ that verifies $f$, i.e., for any $i \in T$
+	\begin{equation}
+		f(i) = 
+		\begin{cases}
+		1, \ i = i_0\\ 
+		0, \ i \neq i_0.
+		\end{cases}
+	\end{equation}
+	The function $f$ works as a black-box in the sense that the only information we can get about it comes exclusively be evaluating it over its domain. We would like to find the marked element $i_0$. This is an example of an unstructured search problem.
+
+	\begin{problem}
+		\label{prob:search}
+		Let $f:T \to \{0,1\}$ be a black-box function, and $i_0 \in T$ be the unique element that verifies $f(i_0)=1$. Find $i_0$.	
+	\end{problem}
+	
+	Due to absence of structure in the problem, the best we can do classically is to pick instances from $T$ and evaluate $f$ until we find the marked element. In the worst case scenario, we would need to evaluate the function $(N-1)$ times before getting into the solution. 
+	
+	Measuring the number of times one needs to query a black-box in order to solve a problem provides a systematic way of evaluating the complexity of an algorithm. Indeed, by disregarding the computational cost of evaluating $f$, this measure provides lower bounds to the computational complexity. This complexity model is called query complexity.  In this model, we say that the classical solution to the Problem \ref{prob:search} has query complexity $\mathcal{O}(N)$.
+	
+	
+	In 1996, \textcite{grover1996} came up with a quantum algorithm to solve this problem, which became known as the Grover's algorithm. This quantum algorithm relies on access to an oracle 
+	\begin{equation}
+		U_f |i,x\rangle = |i,x \oplus f(i)\rangle, \ i \in T, x \in \{0,1\}. 
+	\end{equation}
+	As any classical computation can be simulated in a quantum computer (sec. \ref{sec:q_par}), such an unitary exists. Applying the unitary $U_f$ is the quantum analog of evaluating the black-box function $f$. The query complexity of Grover's algorithm corresponds to the number of applications of $U_f$. 
+	
+	The operator $U_f$ can be used to encode $f$ in the phase, as follows
+	\begin{equation}
+		\begin{split}
+		|i,0\rangle \xrightarrow{I \otimes HX}& |i,-\rangle =  \frac{1}{\sqrt{2}}\left(|i,0\rangle - |i,1\rangle\right) \\
+		\xrightarrow{U_f}& \frac{1}{\sqrt{2}} \left(|i,f(i)\rangle - |i,1 \oplus f(i)\right) = (-1)^{f(i)}|i, - \rangle \\
+		\xrightarrow{I \otimes XH}& (-1)^{f(i)} |i,0\rangle.
+		\end{split}
+	\end{equation}
+	We group this sequence of transformations into a single operator $O_f$, whose action can be written as
+	\begin{equation}
+		O_f |i\rangle = (-1)^{f(i)} |i\rangle,
+	\end{equation}
+	where the ancilla qubit was hidden for simplicity. Notice than when acting with $O_f$ we are applying the oracle $U_f$ once. Thus, the query complexity can also be measured as the number of applications of $O_f$. 
+
+	The Grover's algorithm works as follows. One begins by creating a superposition of all elements in the domain $T$, by applying $n$ Hadamard gates on $n$ qubits initialized in state $|0\rangle$,
+	\begin{equation}
+		|\psi\rangle = H^{\otimes n} |0^n\rangle = \frac{1}{\sqrt{N}}\sum_{i = 0}^{N-1} |i\rangle.
+	\end{equation}
+	We introduce the following definitions by convenience,
+	\begin{equation}
+		|\text{good}\rangle = |i_0\rangle, \ |\text{bad}\rangle = \frac{1}{\sqrt{N-1}}\sum_{i \neq i_0} |i\rangle, \ \sin \theta = \frac{1}{\sqrt{N}},
+	\end{equation}
+	such that the state above can be written as
+	\begin{equation}
+		\label{eq:good}
+		|\psi\rangle =  \sin \theta |\text{good}\rangle +  \cos \theta |\text{bad}\rangle,
+	\end{equation}
+	The `good' state corresponds to the solution we are searching for. 
+	
+	By acting with the operator $O_f$ on the state $|\psi\rangle$ one obtains,
+	\begin{equation}
+		O_f |\psi\rangle = -\sin \theta |\text{good}\rangle +  \cos \theta |\text{bad}\rangle,
+	\end{equation}
+	which corresponds to a reflection about the subspace orthogonal to the state $|\text{good}\rangle$. Thus, the subspace spanned by $ \mathcal{B}=\{|\text{good}\rangle,|\text{bad}\rangle\} $ is invariant under $O_f$. 
+	
+	Next, one applies another reflection, but this time about the initial state $|\psi\rangle$. Such reflection results from the action of the Householder reflector defined as
+	\begin{equation}
+		R_\psi = 2|\psi\rangle \langle \psi| - I = H^{\otimes n}(2|0^n\rangle \langle 0^n| - I) H^{\otimes n},
+	\end{equation}
+	which can built with Hadamard gates, and a reflector about the $n$-zero state that uses an ancilla qubit, as shown in Fig.~\ref{fig:reflector}.
+
+	\begin{figure}[!htbp]
+		\centering
+		\scalebox{1}{ 
+		\begin{quantikz}[row sep={1cm,between origins}, column sep=0.5cm]
+				\lstick{$\ket{0}$} & \gate{X}  & \gate{H} & \targ{}  & \gate{H} & \gate{X} &\qw  \\
+				\lstick{$\ket{\psi}$} & \gate{H^{\otimes n}} & \gate{X^{\otimes n}} & \ctrl{-1} & \gate{X^{\otimes n}} & \gate{H^{\otimes n}} & \qw 
+		\end{quantikz}
+		}
+		\caption{Reflector about the initial state, $R_\psi$}
+		\label{fig:reflector}
+	\end{figure}
+
+	We define the Grover operator $G = R_\psi O_f$ that acts by performing this sequence of two reflections. The action of $G$ in the two states of the basis $\mathcal{B}$ is
+	\begin{equation}
+		G |\text{good}\rangle = \cos 2\theta |\text{good}\rangle - \sin 2\theta |\text{bad}\rangle, \ G |\text{bad}\rangle = \sin 2\theta |\text{good}\rangle + \sin 2\theta |\text{bad}\rangle.
+	\end{equation}
+	Thus, $G$ leaves the subspace spanned by $\mathcal{B}$ invariant. In matrix notation, the action of $G$ on that subspace, in the basis $\mathcal{B}$, is
+	\begin{equation}
+		\left[G\right]_\mathcal{B} = 
+		\begin{pmatrix}
+			\cos 2\theta & \sin 2\theta \\
+			-\sin 2\theta & \cos 2\theta
+		\end{pmatrix},
+	\end{equation}
+	which corresponds to a rotation by an angle of $2\theta$. The Grover operator $G$ acts on the initial state $|\psi\rangle$ by rotating it, being the resulting state as follows.
+	\begin{equation}
+		G |\psi\rangle = \sin 3 \theta |\text{good}\rangle + \cos 3 \theta |\text{bad}\rangle.
+	\end{equation}
+	Given that the angle $\theta$ between the initial state and the `bad' state is small, we can view this operator as rotating the initial state towards the `good' state, i.e., increasing the amplitude associate to the state $|\text{good}\rangle$. As a result, it amplifies the probability of measuring the `good' state.
+
+	We can keep applying the $G$ until we have a sufficiently high probability of measuring the `good' state, as illustrated in Fig.~\ref{fig:Grover}. To each application of $G$ we refer as a Grover iteration. After $k$ Grover iterations, the resulting state is
+	\begin{equation}
+		G^k |\psi\rangle = \sin\left((2k+1)\theta\right) |\text{good}\rangle + \cos\left((2k+1)\theta\right) |\text{bad}\rangle.
+	\end{equation}
+	It follows there is a probability of measuring the `good' state equal to one, when
+	\begin{equation}
+		\sin\left((2k+1)\theta\right) = 1,
+	\end{equation}
+	which is verified for $k = \left(\pi/2\theta - 1\right)/2$. 
+	Of course, the number of iterations $k$ must be an integer. Following the analysis in \cite{boyer_tight_1998}, we can take $k' = \lfloor \pi/4\theta \rfloor$, such that $|k - k'| \leq 1/2$, and so the probability of not measuring the `good' state is upper bounded by
+	\begin{equation}
+		\cos^2\left((2k'+1)\theta\right) \leq \sin^2 \theta = 1/N,
+	\end{equation}
+	which is negligible when $N  \gg 1$. The number of Grover iterations to have such low probability of failure is bounded by,
+	\begin{equation}
+		k' \leq \frac{\pi}{4\theta} \leq \frac{\pi}{4} \sqrt{N},
+	\end{equation}
+	where we used $\theta = \arcsin(1/\sqrt{N})$. 
+
+	Since each application of $G$ queries the oracle $O_f$ once, the number queries to the quantum oracle obeys to the same bound. Therefore, the Grover's algorithm has a query complexity of $\mathcal{O}(\sqrt{N})$, which is said to be a quadratic speedup relative to the classical solution. This result is summarize in the following Theorem.
+
+	% A measurement over the state $|\psi\rangle$ will outcome the desired state with probability $\sin^2 \theta = 1/N$. The expected number of measurements that one needs in order to obtain the good state is given by
+	% \begin{equation}
+	% 	sum_{k=0}^{\infty} p (1-p)^{k-1}k = \frac{1}{p}
+	% \end{equation}
+	% So it takes $\mathcal{O}(N)$ measurements over $|\psi\rangle$ until we obtain the good solution. This was not hard to predict since all we are doing is to a follow a classical strategy of randomly probing different elements of the domain.
+
+
+	
+	% The main idea behind the algorithm is to use the quantum oracle $O_f$ to mark the good state with a minus sign in its phase relative to bad state's phase, and then use destructive interference to amplify the probability of measuring the good state. We accomplish this with the following unitary operator $$G = R O_f = (2|\psi\rangle \langle \psi|-I)O_f$$ which acts in the initial state as follows
+	% \begin{align*}
+	% 	G|\psi\rangle &= |good\rangle=(2|\psi_0\rangle \langle \psi_0|-I) (-\sin \theta |good\rangle +  \cos \theta |bad\rangle)\\
+	% 	&=(-2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta)|good\rangle + (2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta)|bad\rangle
+	% \end{align*}
+	% which seems to have very complicated amplitudes, however these can be simplify by noticing that the amplitude of the bad state can be written as:
+	% $$2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta = 2\cos \theta \cos 2\theta - \cos \theta = \cos 3\theta$$
+	% where the last equality is easily justified by the recursive definition of the Chebyshev polynomials of the first kind $$T_n(x) = 2xT_{n-1}(x) - T_{n-2}(x), \text{ with } T_n( cos\theta) = \cos n\theta.$$ Analogously, for the amplitude of the good state we have: 
+	% $$
+	% - 2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta = 2 \cos\theta  \sin 2\theta - 2\sin \theta = \sin 3\theta,
+	% $$
+	% where this time we used the recursive definition of the Chebyshev polynomials of the second kind $$U_n(x) = 2xU_{n-1}(x) - U_{n-2}(x), \text{ with } U_n(\cos\theta) \sin \theta= \sin (n+1)\theta.$$ We can then write $$G|\psi\rangle = \sin 3\theta |good\rangle + \cos 3\theta |bad\rangle. $$ Assuming $\theta$ small ($N$ is large), we conclude that we have increased the amplitude of the good state by acting with $G$ on the state $|\psi\rangle$. We can proceed by applying $G$ successively and continue amplifying the desired amplitude. To justify this one only needs to notice that $G$ consists of two successive reflections in the Hilbert space where $|\psi\rangle$ lives: $O_f$ reflects about the bad state, and $R$ reflects about the the direction defined by $|\psi\rangle$. Since the reflection axis are not parallel, their joint action can be interpreted as a rotation. Also notice that $G$ leaves the subspace spanned by the basis $\mathcal{B} = \{|bad\rangle, |good\rangle\}$ invariant. In this subspace, $G$ has the following form
+	% $$G|_\mathcal{B} = 
+	% \begin{bmatrix}
+	% 	\cos(2\theta) & -\sin(2\theta) \\
+	% 	\sin(2\theta) & \cos(2\theta) \\
+	% \end{bmatrix}
+	% $$ 
+	% which precisely coincides with a rotation by $2\theta$ (counterclockwise) in this 2-dimensional space. Consequently, we can write the resulting state after $k$ application of $G$ as 
+	% $$G^k |\psi\rangle = \sin(2k+1)\theta |good\rangle +  \cos(2k+1)\theta |bad\rangle
+	% $$
+	% Then, in order to maximize the probability of measuring the good solution we must ensure $\sin (2k+1)\theta \sim 1$, what implies $k \sim \frac{\pi}{4} \theta^{-1} $. Under the assumption of small $\theta$ we have $\sin\theta = \mathcal{O}(\theta)$, so then we obtain $$k = \mathcal{O}(\sqrt{N})$$ applications of $G$, each of which uses one query to the quantum oracle $O_f$.
+	
+	\begin{theorem}(\textcite{grover1996})
+		Let $f:\{1,\dots,N\} \to \{0,1\}$ be a black-box function, and $i_0 \in \{0,1\}^n$ be the unique element verifying $f(i_0)=1$. It is possible to find $i_0$ with $\mathcal{O}(\sqrt{N})$ quantum queries to $f$.
+	\end{theorem}
+	\begin{figure}[!htbp]
+		\centering
+		\begin{tikzpicture}[>=Stealth, line width=2pt,scale=1.2, font=\Large]
+			\begin{scope}[xshift=0cm]
+				% Axes
+				\draw[->] (-0.5,0) -- (4,0) node[right] {$|\text{bad}\rangle$};
+				\draw[->] (0,-0.5) -- (0,4) node[above left] {$|\text{good}\rangle$};
+				
+				% Vectors (Polar coordinates: angle:length)
+				\draw[->,thick] (0,0) -- (10:4) node[right] {$|\psi\rangle$};
+				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$G|\psi\rangle$};
+				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$G^k|\psi\rangle$};
+				
+				% Angle Arcs
+				% Arc for \theta
+				\draw[thick] (2.2,0) arc (0:10:2.2);
+				\node at (4.8:2.6) {$\theta$};
+				
+				% Arc for 2\theta
+				\draw[thick] (10:2.7) arc (10:30:2.7);
+				\node at (20:3) {$2\theta$};
+
+
+				\node at (1.5, 2) {\dots};
+			\end{scope}
+		\end{tikzpicture}
+		\caption{Illustration of Grover's algorithm.}
+		\label{fig:Grover}
+	\end{figure}
+
+
+
+	\subsection{Multiple marked elements}
+
+	The Grover's algorithm can be applied when there are $t$ different elements in $T$ for which $f$ evaluates to 1, and we desire to find one of them.
+	
+	\begin{problem}
+		\label{prob:search2}
+		Let $f:T \to \{0,1\}$ be a black-box function, and $t = \{ i \in T : f(i) = 1\}$. Find an element $i_0 \in T$ verifying $f(i_0)=1$.
+	\end{problem}
+
+	
+	In this case, the initial state $|\psi\rangle$ can still be written as in eq.(\ref{eq:good}), but the definition of $\theta$, as well as that of `good'/`bad' state changes to
+	\begin{equation}
+		|\text{good}\rangle = \frac{1}{\sqrt{t}}\sum_{i:f(i)=1} |i\rangle, \ |\text{bad}\rangle = \frac{1}{\sqrt{N-t}}\sum_{i:f(i)=0} |i\rangle, \ \sin \theta = \sqrt{t/N}.
+	\end{equation}
+	The algorithm works in the same way. We apply a certain number of Grover iterations, increasing the probability of measuring the `good' state. When measuring the `good' state, one gets one of the $t$ marked elements, selected uniformly at random. We can choose the number of Grover iterations to be $k = \lfloor \pi/4\theta\rfloor$ again, and this time the probability of failure is bounded by $t/N$, which is still negligible when $t \ll N$. This number $k$ is now $\mathcal{O}(\sqrt{N/t})$.
+
+	This quantum algorithm still culminates in a quadratic speedup when compared to the classical strategy of evaluating $f$ on its domain until finding a marked element. In that procedure, the expected number of queries to $f$ is $\mathcal{O}(N/t)$.
+
+	This generalization of Grover's algorithm was presented by \textcite{boyer_tight_1998}. Their result is summarized in the following Theorem.
+	
+	\begin{theorem}(\textcite{boyer_tight_1998})
+		Let $f:\{1,\dots,N\}^n \to \{0,1\}$ be a black-box function, and $t = |\{i \in \{0,1\}^n : f(i) = 1\}|$. It is possible to find one element $i_0 \in \{0,1\}^n$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
+	\end{theorem}
+
+	\subsection{Unknown number of marked elements}
+
+	In the previous algorithms, the number of iterations $k$ that makes the success probability sufficiently high depends on the number of marked elements $t$. A natural question is what should be the number of iterations when $t$ is unknown. 
+
+	We could try to use the number of iterations that would be needed if there was only one marked state, i.e., $k = \frac{\pi}{4}\sqrt{N}$. As an example, consider that the function's domain has $N=2^{22}$ elements. If there was only one marked element, that number of iterations would culminate in a failure probability smaller than one in a million. However, if the number of marked elements were four instead, the failure probability would be greater than 0.999999. In this last case, the number of iterations $k$ is approximately twice the number that would be needed to achieve a high probability of success. Intuitively, the first half of the Grover iterations brings the initial state $|\psi\rangle$ close to the `good' state, but the second half of iterations keeps rotating that state, distancing it from the `good' state, and, consequently, increasing the probability of measuring the `bad' state. This situation is illustrated in Fig.~\ref{fig:Grover_2}.
+
+
+	\begin{figure}[!htbp]
+		\centering
+		\begin{tikzpicture}[>=Stealth, line width=2pt,scale=1.2, font=\Large]
+			\begin{scope}[xshift=0cm]
+				% Axes
+				\draw[->] (-4,0) -- (4,0) node[right] {$|\text{bad}\rangle$};
+				\draw[->] (0,-0.5) -- (0,4) node [above] {$|\text{good}\rangle$};
+				
+				% Vectors (Polar coordinates: angle:length)
+				\draw[->,thick] (0,0) -- (10:4) node[right] {$|\psi\rangle$};
+				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$G|\psi\rangle$};
+				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$G^k|\psi\rangle$};
+				\draw[->, thick] (0,0) -- (100:4) node at (115:3.8) {$G^{k+1}|\psi\rangle$};
+				\draw[->, red,thick] (0,0) -- (165:4) node[above left] {$G^{2k}|\psi\rangle$};
+				
+				% Angle Arcs
+				% Arc for \theta
+				\draw[thick] (2.2,0) arc (0:10:2.2);
+				%\node at (4.4:2.5) {$\theta$};
+				
+				% Arc for 2\theta
+				\draw[thick] (10:2.7) arc (10:30:2.7);
+				%\node at (20:3) {$2\theta$};
+
+
+				\node at (1.5, 2) {\dots};
+				\node at (-1.5, 2) {\dots};
+			\end{scope}
+		\end{tikzpicture}
+		\caption{Overshooting problem in Grover's algorithm.}
+		\label{fig:Grover_2}
+	\end{figure}
+
+	In general, using the number of iterations as if there was only one solution does not work. The excess of iterations can be such that the resulting state deviates from the `good' state without ever approaching it again.
+
+
+	It is possible to use Grover's algorithm to find a marked element, even when the number of these is not known. An algorithm to accomplish that was developed by \textcite{boyer_tight_1998}, and it is described below.
+
+	The algorithm is specially designed for the case in which $t \leq 3N/4$. Otherwise, classical sampling finds the solution with expected number of queries in $\mathcal{O}(1)$. 
+
+	The idea of the algorithm is to perform multiple searches following Grover's baseline, such that the number of Grover iterations allowed in each search increases progressively, until the marked element is found. The maximum number of iterations is $k = \sqrt{N}$, an upper bound corresponding to the case when $t=1$. A parameter $\lambda$, with value between $1$ and $4/3$, controls the increasing in the number of iterations allowed per search. 
+
+	\begin{algorithm}
+		\caption*{Quantum search}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:} black-box $f$
+			\STATE \textbf{Outputs:} marked element $i_0$
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item Initialize $m = 1$ and $\lambda = 6/5$.
+				\item Choose $k$ uniformly at random among the nonnegative integers smaller than $m$.
+				\item Apply $k$ Grover iteration starting from the initial state $|\psi\rangle$.
+				\item Measure. Let $i$ be the outcome.
+				\item If $f(i) = 1$, the problem is solved. Return $i$.
+				\item Otherwise, set $m = \min(\lambda m, \sqrt{N})$ and go back to step 2.
+			\end{enumerate}
+		\label{algo:quantum_search}
+		\end{algorithmic}
+	\end{algorithm}
+	This algorithm generalizes the result of the previous section to the following Theorem.
+
+	\begin{theorem}(\textcite{boyer_tight_1998})
+		Let $f:\{0,1\}^n \to \{0,1\}$ be a black-box function, and $t = |\{i \in \{0,1\}^n : f(i) = 1\}|$ possibly unknown. It is possible to find one element $i_0 \in \{0,1\}^n$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
+	\end{theorem}
+
+	\begin{proof}
+	This proof uses the following trigonometric identity, for any $\alpha \in \mathbb{R}$, and any $m \in \mathbb{N}$,
+
+	\begin{equation}
+		\label{eq:trig_id}
+		\sum_{j=0}^{m-1} \cos\left((2j+1)\alpha\right) = \frac{\sin (2 m \alpha)}{2\sin \alpha}.
+	\end{equation}
+	 
+	Following the notation of last sections, define $\sin^2 \theta = t/N$. In each loop of the algorithm, the number of iterations $k$ is chosen uniformly at random between $0$ and $m-1$. The success probability of Grover's procedure in each loop is given by
+	\begin{equation}
+		P_m = \sum_{j=0}^{m-1} P\{k=j\}\cdot \sin^2\left((2j+1)\theta\right),
+	\end{equation}
+	where $P\{k=j\} = 1/m$ is the probability of $k$ being any integer $j$ between $0$ and $m-1$. Simplifying the expression and making use of the identity in eq.~(\ref{eq:trig_id}), the success probability is exactly
+	\begin{equation}
+		P_m = \frac{1}{2} - \frac{\sin(4m\theta)}{4m\sin 2\theta}.
+	\end{equation}
+	Define $m_0 = 1/\sin(2\theta)$. We conclude from the expression above that for any $m \geq m_0$, the probability of finding a marked element after the corresponding Grover search is at least $1/4$. We then separate the analysis of the algorithm in two parts: the preliminary stage, when $m < m_0$, and the critical stage, when $m \geq m_0$.
+
+	In the preliminary stage, if we are sitting on the $s$-th loop of the algorithm the expected value of $k$ is $(\lambda^{s-1} - 1)/2$. The number of loops in the preliminary stage is $\lceil \log_\lambda m_0 \rceil$. Thus, the expected number of Grover iteration in the preliminary stage is
+	\begin{equation}
+		\sum_{s=1}^{\lceil \log_\lambda m_0 \rceil} (\lambda^{s-1} - 1)/2 <  \frac{\lambda}{2\lambda-2}m_0 = 3m_0.
+	\end{equation}
+
+	If the critical stage is reached, every additional Grover search has a success probability $p > 1/4$. The probability of having a success only after $u$ loops in the critical stage is given by $p(1-p)^{u-1}$. Thus, the expected number of Grover iterations until finding a marked state is upper bounded by
+	\begin{equation}
+		\begin{split}
+		\sum_{u = 1}^{\infty} p\left(1-p\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda m_0 \rceil + u - 1} - 1}{2} &\leq
+		\sum_{u = 1}^{\infty} \frac{1}{4} \left(\frac{3}{4}\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda m_0 \rceil + u - 1} - 1}{2} \\
+		&< \frac{\lambda}{8-6\lambda}m_0 = \frac{3}{2}m_0.
+		\end{split}
+	\end{equation} 
+	The expected total number of Grover iterations is bounded by $9m_0/2$. For $0 < t \leq 3/4$, it follows that $m_0 \leq \sqrt{N/t}$. Therefore, the expected number of Grover iterations until getting a solution is $\frac{9}{2}\sqrt{N/t}$.
+	\end{proof}
+	
+	\subsubsection{Grover's algorithm is optimal}
+	
+	\dots
+	
+	\subsection{Quantum minimum finding}
+
+	Another example of a search problem is to find the element that minimizes a given function, which can be stated as follows.
+	\begin{problem}
+		\label{prob:search3}
+		Consider $T = \{1,\dots,N\}$, and let $f:T \to \mathbb{R}$ be a black-box function. Find $i \in T$, such that for all $j \in T$, $f(i) \leq f(j)$.
+	\end{problem}
+	The best classical strategy to solve this problem is to evaluate the function $f$ over its entire domain and observe which is the element with the smallest value. This corresponds to a query complexity of $\Theta(N)$.
+
+	The quantum minimum finding, developed by \textcite{durr1999}, is a quantum algorithm that solves this problem, achieving a quadratic speedup compared to the classical solution. The algorithm begins by selecting $j \in T$ uniformly at random. Then, one defines the following boolean function,
+	\begin{equation}
+		F_j(i) = 
+		\begin{cases}
+			0, \text{ if } f(i) \geq f(j) \\
+			1, \text{ if } f(i) < f(j),
+		\end{cases}
+	\end{equation}
+	which can be evaluated with two queries to $f$. Based on the same arguments as given in sec.~\ref{sec:grover}, it is possible to define a quantum oracle $O_{F_j}$, acting as
+	\begin{equation}
+		\label{eq:qmf_oracle}
+		O_{F_j} |i\rangle|j\rangle = (-1)^{F_j(i)}|i\rangle|j\rangle,
+	\end{equation}
+	which queries the quantum operator encoding $f$ twice.
+	Making use of this oracle, one employs the quantum search in Algorithm \ref{algo:quantum_search} to find an element $j' \in T$ such that $f(j') < f(j)$. Then, the threshold element $j$ is replaced by $j'$, and the process is repeated until the probability of having selected the minimizer of $f$ is sufficiently large. 
+
+	\begin{algorithm}
+		\label{algo:quantum_min_find}
+		\caption*{Quantum minimum finding}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:} black-box $f$
+			\STATE \textbf{Outputs:} $i \in T$, such that $f(i) \leq f(j)$ for all $j \in T$.
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item Choose $j$ uniformly at random in $\{1,\dots,N\}$.
+				\item Repeat the following and interrupt when the total number of queries is more than $45\sqrt{N} + 2\log N$.
+				\begin{enumerate}
+					\item[a.] Prepare $|\psi\rangle = \frac{1}{\sqrt{N}}\sum_{i=1}^N|i\rangle|j\rangle $.
+					\item[b.] Apply the quantum search algorithm.
+					\item[c.] Measure the first register. Let $j'$ be the outcome.
+					\item[d.] If $f(j') < f(j)$, replace the threshold element $j$ by $j'$.   
+				\end{enumerate}
+				\item Return $j$.
+			\end{enumerate}
+		\end{algorithmic}
+	\end{algorithm}
+	The following Theorem results from this algorithm.
+	\begin{theorem}(\textcite{durr1999})
+		\label{thm:qmf}
+		Let $f:\{1,\dots,N\} \to \mathbb{R}$ be a black-box function, and $\epsilon \in ]0,1]$. It is possible to find an element $i \in \{0,1\}^n$ that minimizes $f$ with probability of at least $1-\epsilon$ using $\mathcal{O}(\sqrt{N}\log(1/\epsilon))$ quantum queries to $f$.
+	\end{theorem}
+	\begin{proof}
+		For simplicity it is assumed that $f$ is injective. Let $r$ be the rank of element with the $r$-th smallest $f$-value. Define $p(r,t)$ as the probability of selecting the element of rank $r$ during the algorithm's loop from the point when the element of rank $(t+1)$-th is selected. Clearly, $p(r,t) = 0$, when $t<r$. Additionally, it follows that $p(r,r) = 1/r$, because the output of the quantum search is an element with rank smaller than $(r-1)$ selected uniformly at random. The probability for $t>r$ can be obtained by induction. Assume that $p(r,m)=1/r$ holds for all $m \in [r,t-1]$. The probability $p(r,t)$ can be written as
+		\begin{equation}
+			p(r,t) = \frac{1}{t} + \sum_{m=r}^{t-1} \frac{1}{t} \cdot p(r,m),
+		\end{equation}
+		where the first term accounts for the probability of picking the element of rank $r$ directly, and the second accounts for the probability of picking one element with rank between $r$ and $t$ first. Making use of the induction assumption, it follows that $p(r,t) = 1/r$, for $t>r$. In particular, the probability of having selected the element of rank $r$ during the whole algorithm is $p(r,N) = 1/r$.
+
+		Let $R = \{r_1,r_2,\dots\}$ be the random set containing the elements of ranks $r_i>1$ selected during the algorithm, before reaching the minimum. Let $M_r$ be the random number of Grover iterations performed in the quantum search, when there are $r-1$ solutions. The number of Grover iteration given $R$ is
+		\begin{equation}
+			M = \sum_{r=2}^N 1_{\{r \in R\}} \cdot M_r,
+		\end{equation}
+		where $1_{\{r \in R\}}$ is the indicator function that evaluates to one when $r \in R$, otherwise is zero. For a given $r$, $\mathbb{E}[1_{\{r \in R\}}] = p(r,N)$. Making use of the upper bound on the expected number of Grover iterations, $\mathbb{E}[M_r] \leq \frac{9}{2}\sqrt{N/(r-1)}$, one can bound the expected number of Grover iterations until finding the minimum by
+		\begin{equation}
+			\begin{split}
+				 \sum_{r=2}^N p(r,N) \cdot \frac{9}{2}\sqrt{\frac{N}{r-1}} &= \frac{9}{2}\sqrt{N}\sum_{r=2}^N \frac{1}{r\sqrt{r-1}} \\
+				&= \frac{9}{2}\sqrt{N}\left(\frac{1}{2} + \sum_{r=2}^{N-1} \frac{1}{(r+1)\sqrt{r}} \right) \\
+				&\leq \frac{9}{2}\sqrt{N}\left(\frac{1}{2} + \int_1^{N-1} \frac{1}{r^{3/2}} \text{d}r \right) \\
+				&\leq \frac{45}{4}\sqrt{N}.
+			\end{split}
+		\end{equation}
+
+		Let $M$ represent the number of quantum queries to $f$ until finding the minimum. The expected number of queries coming from Grover iterations is bounded by $45\sqrt{N}/2$. On top of that, the expected number of extra queries used to update the threshold element is bounded by
+		\begin{equation}
+			\sum_{r=1}^N 2 p(r,N) \leq \log N,
+		\end{equation}
+		leading to an expected total number of $\mathbb{E}[M] \leq 45\sqrt{N}/2 + \log N$.
+
+		Once the minimizer is found by the algorithm, the threshold element is fixed and equal to that minimizer. Thus, the probability of having found the minimum with $k$ queries, is equal to the probability of $M$ being no bigger than $k$, which is
+		\begin{equation}
+			P\{M \leq k\} = 1 - P\{M > k\} \geq 1 - \frac{E[M]}{k},
+		\end{equation} 
+		where the inequality follows from Markov's inequality. Therefore, the probability of finding the minimum with $k = 45\sqrt{N} + 2\log N$ queries is at least $1/2$. 
+
+		Define $p$ as the probability that the algorithm returns the minimizer. After repeating the algorithm $c$ times, the probability of getting the minimum at least once is $1-(1-p)^c$. Since $p \geq 1/2$, it follows that for $c \leq \log(1/\epsilon)/\log 2$, the probability of finding the minimum is at least $1-\epsilon$. The total number of queries is in $\mathcal{O}(\sqrt{N}\log(1/\epsilon))$.
+
+	\end{proof}
+
+	\subsection{Finding the \texorpdfstring{$d$}{d} smallest values of a function}
+
+	Instead of wanting to find the minimum of a function, one might be interested in finding the $d$ smallest values of that same function. This problem can be formulated as follows.
+
+	\begin{problem}
+		\label{prob:d_smallest}
+		Consider $T = \{1,\dots,N\}$, let $f:T \to \mathbb{R}$ be a black-box function, and $d$ be an integer in $T$. Find a subset $I \subseteq T$ of cardinality $d$ such that for all $i \in I$ and for all $j \in T \setminus I$, $f(i) \leq f(j)$.
+	\end{problem}
+
+	The minimum finding problem is a particular case of this problem for $d = 1$. A classical solution to this problem requires evaluating the function over its entire domain, and observing the $d$ smallest values. This corresponds to a query complexity of $\Theta(N)$.
+
+	It is possible to achieve a quantum speedup compared to that classical complexity, as was shown by \textcite{durr_quantum_2006}. These authors developed an algorithm to solve a more general problem that has Problem~\ref{prob:d_smallest} as a particular case. We will be focused on the adaptation of their algorithm to this particular problem. The algorithm is based on a cycle of quantum searches, similar to the quantum minimum finding explored in the last section. The idea is to keep track of $d$ elements simultaneously, and, in each cycle iteration, the quantum search algorithm seeks an element whose $f$-value is smaller than some of these elements.
+
+	Let $I \subseteq T$ be a subset containing $d$ different elements, and their $f$-values are already known, i.e., $d$ queries to $f$ were necessarily made. Consider a boolean function that evaluates to one only when the input is not in $I$ and has smaller value than some element in $I$,
+	\begin{equation}
+		F_{I}(j) = \begin{cases}
+			1, \text{ if } j \notin I \text{ and } \exists i \in I, f(j) < f(i) \\
+			0, \text{ otherwise } ,
+		\end{cases}
+	\end{equation}
+	which can be evaluated with an additional query to $f$. The elements for which this function is equal to one will be called good elements for the set $I$. One can define a quantum oracle encoding this function in phase as in eq.~(\ref{eq:qmf_oracle}), and it can be used in the quantum search in order to find a good element. The algorithm is described below, and illustrated in Fig.~\ref{fig:d_smallest}
+
+
+		\begin{algorithm}
+		\label{algo:d_smallest}
+		\caption*{Finding $d$ smallest values}
+		\begin{algorithmic}[]
+			\STATE \textbf{Inputs:} black-box $f$, $d \in \mathbb{N}$
+			\STATE \textbf{Outputs:} $I \subseteq T$, such that $f(i) \leq f(j)$ for all $i \in I$ and for all $j \in T \setminus I$.
+			\STATE \textbf{Procedure:} 
+			\begin{enumerate}
+				\item Select $d$ elements from $T$ uniformly at random. Let $I$ be the set composed of these elements.
+				\item Evaluate $f$ over $I$, and sort $I$ according to $f$-values.
+				\item Repeat the following and interrupt when the total number of queries is more than $298\sqrt{dN} + d$.
+				\begin{enumerate}
+					\item[a.] Prepare $|\psi\rangle = \frac{1}{\sqrt{N}}\sum_{j=1}^N|j\rangle$.
+					\item[b.] Apply the quantum search algorithm.
+					\item[c.] Measure the first register. Let $i'$ be the outcome.
+					\item[d.] Replace the element $i \in I$ with largest $f$-value by $i'$, if $f(i') < f(i)$.
+				\end{enumerate}
+				\item Return $I$.
+			\end{enumerate}
+		\end{algorithmic}
+	\end{algorithm}
+
+
+
+	This algorithm culminates in the following result.
+
+	\begin{theorem}[\textcite{durr_quantum_2006}]
+		\label{thm:d_smallest}
+		Let $f:\{1,\dots,N\} \to \mathbb{R}$ be a black-box function, an integer $1\leq d\leq N$, and $\epsilon \in ]0,1]$. It is possible to find the $d$ smallest values of $f$ with probability of at least $1-\epsilon$ using $\mathcal{O}(\sqrt{dN}\log(1/\epsilon))$ quantum queries to $f$.
+	\end{theorem}
+
+	\begin{proof}
+	For simplicity it is assumed that $f$ is injective. Let $I_m \subseteq T$ be the set with $d$ elements after the $m$-th cycle iteration, and $T_m \subseteq T$ be the set with the good elements for $I_m$. The size of $T_m$ is denoted by $t_m$. Before the cycle, one has $I_0$ and $T_0$. Consider $y_0$ as the $\lfloor t_0/2\rfloor$-th smallest element in $T_0$ according to $f$. For any subset $S \subseteq T$ define $\text{low}(S)$ as the number of elements of $S$ with $f$-value no bigger than $y_0$,
+	\begin{equation}
+		\text{low}(S) := |\{i \in S : f(i) \leq y_0\}|.
+	\end{equation}
+	By definition, it follows that $\text{low}(I_0) < d$ and $\text{low}(T_0) = \lfloor t_0/2 \rfloor$. 
+	
+	Each iteration of the algorithm replaces the largest element in $I_m$ with an element drawn from $T_m$. The selected element can have value smaller than $y_0$. Thus, $\text{low}(T_{m+1}) \leq \text{low}(T_m)$ and $\text{low}(I_{m+1}) \geq \text{low}(J_m)$. Moreover, as long as $\text{low}(I_m) < d$, the sum $\text{low}(I_m) + \text{low}(T_m)$ is constant, equal to the total number of elements with value below $y_0$. Any increment in $\text{low}(I_m)$ implies a corresponding decrement in $\text{low}(T_m)$. Note additionally that
+	\begin{itemize}
+		\item[(i)] if $\text{low}(T_m) < t_0/4$, then we have eliminated at least a fraction of $1/4$ of the initial good elements.
+		\item[(ii)] if  $\text{low}(I_m) = d$, then we have eliminated at least a fraction of $1/2$ of the initial good elements (there are no more good elements above $y_0$).
+	\end{itemize}
+	Consider the $(m+1)$-th iteration of the main cycle, and assume that neither condition (i) nor (ii) is satisfied. Let $j'$ the outcome of the quantum search, selected uniformly at random among the good elements. The probability of $f(j') \leq y_0$ is lower bounded by
+	\begin{equation}
+		P\{f(j') \leq y_0\} = \frac{\text{low}(T_m)}{t_m} \geq \frac{t_0/4}{t_0} = \frac{1}{4}.
+	\end{equation}
+	Then, $\text{low}(I_{m+1}) = \text{low}(I_m) + 1$ and $\text{low}(T_{m+1}) = \text{low}(T_m) - 1$ with probability of at least $1/4$. We refer to this event as a successful iteration.
+	
+	The number of successes until either condition (i) or (ii) is satisfied is 
+	\begin{equation}
+		\tau := \min\{d-\text{low}(I_0),\lceil t_0/4 \rceil\} \leq d .
+	\end{equation}
+	Let $M$ represent the number of cycle iterations until having $\tau$ successes. From the bound on the success probability in each iteration it follows that $\mathbb{E}[M] \leq 4\tau \leq 4d$. Thus, after an expected number of $\mathcal{O}(d)$ iterations, either condition (i) or (ii) was verified, and so, at least a fraction of $1/4$ of the initial good elements were eliminated. 
+
+	This analysis can be repeated considering as the initial step the point where the $\tau$ successes where achieved. In that point, the number of good solutions is at most $3t_0/4$. The expected number of iterations until eliminating $1/4$ of these good solutions is in $\mathcal{O}(d)$ again. This result can be thus used iteratively. 
+
+	Consider the final regime for which $t_m \leq d$. Let $m^*$ be the number of the last iteration before reaching the final regime. We are interested in the number of Grover iterations until reaching the final regime, i.e., for $m \leq m^*$ and $t_m > d$. Consider the last set of $M$ iterations used to eliminate the last $1/4$ of good solutions. Let $X_m$ represent the number of Grover iterations performed in the $m$-th cycle iteration, with $m^*-M+1 \leq m \leq m^* $. The expected total number of Grover iterations is given by
+	\begin{equation}
+		\begin{split}
+			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*} X_m\right] &= \mathbb{E}\left[\sum_{m=1}^\infty X_{m^*-M+m} 1\{M \geq m\}\right] \\
+			&= \sum_{m=1}^\infty  \mathbb{E}\left[ X_{m^*-M+m} 1\{M \geq m\}\right],
+		\end{split}
+	\end{equation}
+	where the last equality follows from Levi's monotone convergence theorem, which is valid since $X_m \geq 0$ for all $m$. The expected number of Grover iterations in the $m$-th loop is bounded by $\frac{9}{2}\sqrt{N/t_{m-1}}$ according to the quantum search algorithm. Employing this result in the expression above leads to
+	\begin{equation}
+		\begin{split}
+			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*}  X_m\right] &= \sum_{m=1}^\infty \mathbb{E}\left[ {m^*-M+m} | M \geq m\right]P\{M \geq m\} \\
+			&\leq \frac{9}{2}\sqrt{\frac{N}{d}}\sum_{m=1}^\infty P\{M \geq m\} \\
+			&= \frac{9}{2}\sqrt{\frac{N}{d}}\mathbb{E}\left[M\right] \leq 18\sqrt{dN}.\\
+		\end{split}
+	\end{equation}
+	Repeating the analysis, it follows the expected number of Grover iterations used to eliminate the penultimate fraction of good solutions is bounded by $18\sqrt{3Nd/4}$. Keeping this sequence, it follows that the expected total number of Grover iterations before reaching the final regime is bounded by
+	\begin{equation}
+		\sum_{i=1}^\infty 18 \sqrt{dN\left(\frac{3}{4}\right)^{i-1}} \leq 18 \sqrt{dN} \sum_{i=1}^\infty \left(\frac{\sqrt{3}}{2}\right)^{i-1} \leq 140 \sqrt{dN}.
+	\end{equation}
+	In the final regime, the worst case scenario is when $d$ cycle iterations are needed until $t_m=0$. Therefore, the expected number of Grover iterations in the final regime is bounded by
+	\begin{equation}
+		\frac{9}{2}\sum_{i=1}^{d}\sqrt{\frac{N}{i}} \leq \frac{9}{2} \sqrt{N}\left(1 + \int_1^d x^{-1/2} \text{d}x\right) \leq 9\sqrt{dN}. 
+	\end{equation}
+	Finally, the expected total number of Grover iterations is upper bounded by $149\sqrt{dN}$. Since there is one query to $f$ per Grover iteration, the expected total number of queries is bounded by $149\sqrt{dN} + d$, where the queries made in step 2 were included. 
+
+	Using Markov's inequality, the probability for the number of queries needed to find the $d$ smallest values be no bigger than $k=2\cdot(149\sqrt{dN}+d)$ is at least $1/2$. Once the set $I_m$ has the $d$ smallest values, the following sets will have they also. Thus, the probability of finding the $d$ smallest values with $k$ queries is at least $1/2$. This number is in $\mathcal{O}(\sqrt{dN})$. Repeating the algorithm $\mathcal{O}(\log(1/\epsilon))$ times, the probability of finding the $d$ smallest values at least once it greater than $1-\epsilon$. Indeed, instead of reinitializing the algorithm after $k$ queries, losing the information acquired in those queries, we could run the algorithm once using $\mathcal{O}(k\log(1/\epsilon))$ queries.
+	\end{proof}
+
+	Notice that the result stated in Theorem \ref{thm:d_smallest} reduces to that of Theorem \ref{thm:qmf} when $d=1$. On the other hand, when $d=N$, the quantum algorithm provides no advantage compared to the classical approach. This particular case can be seen as the task of learning all function values. Given that $f$ is a black-box, the only way to achieve that is by evaluating $f$ over its entire domain. There is no quantum search to do, no room for quantum advantage.
+
+	\begin{figure}[!htbp]
+		\centering
+		\begin{subfigure}[b]{0.3\textwidth}
+				\centering
+				\includegraphics[width=0.5\textwidth]{figures/d_smallest_1.pdf}
+				\caption{}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}[b]{0.3\textwidth}
+				\centering
+				\includegraphics[width=0.5\textwidth]{figures/d_smallest_2.pdf}
+				\caption{}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}[b]{0.3\textwidth}
+				\centering
+				\includegraphics[width=0.5\textwidth]{figures/d_smallest_3.pdf}
+				\caption{}
+		\end{subfigure}
+	\caption{Illustration of the quantum algorithm to find the $d$ smallest values of $f$. In this case $d=3$. The black dots represent the elements in the subset $I$, which evolves along the algorithm, while the marked white dots represent the good elements. (a) possible initial configuration. (b) possible configuration after one cycle iteration. (c) successful output.}
+	\label{fig:d_smallest}
+	\end{figure}
+
+	\subsection{Quantum amplitude amplification}
+	\label{sec:QAAmp}
+
+	\subsection{Quantum Search using QSVT}
 
 	\section{Quantum Fourier Transform}
 	\subsection{Quantum Fourier Transform}
@@ -143,7 +700,7 @@
 		\end{cases} 
 		= \delta_{\varphi,\varphi'},
 	\end{equation}
-	since $\varphi-\varphi' \in \mathbb{Z}$. In this case, for a perfect phase estimation, in which $\phi$ can be written with $t$ binary digits, one has $\phi = \tilde{\phi}$. However, as it was mentioned before, it can not happen when it is not possible to write $\phi$ with $t$ binary digits.
+	since $\varphi-\varphi' \in \mathbb{Z}$. In this case, for a perfect phase estimation, in which $\phi$ can be written with $t$ binary digits, one has $\phi = \tilde{\phi}$. However, as mentioned before, it can not happen when it is not possible to write $\phi$ with $t$ binary digits.
 	\begin{figure}[ht]
 		\centering
 		\scalebox{1.2}{ 
@@ -159,7 +716,7 @@
 		\caption{Quantum Phase Estimation circuit - first part}
 	\end{figure}
 	
-	If $\phi$ can not be decomposed into $t$ bits, one can compute an approximate value of $\phi$ with high probability with the procedure described above, as it will be shown next. Starting from equation (\ref{eq:aux_qpe}), and performing the inverse QFT in the first register:
+	If $\phi$ can not be decomposed into $t$ bits, one can compute an approximate value of $\phi$ with high probability with the procedure described above, as will be shown next. Starting from equation (\ref{eq:aux_qpe}), and performing the inverse QFT in the first register:
 	\begin{subequations}
 		\begin{align}
 			\frac{1}{2^{t/2}} \sum_{k=0}^{2^t - 1}  e^{i 2\pi\phi k} & |k\rangle|u\rangle \\
@@ -296,7 +853,7 @@
 		H_k = \sum_{i=0}^{4^c - 1} a^k_i \ \sigma_{i_1} \otimes \sigma_{i_2} \otimes \dots \otimes \sigma_{i_c}, \ a^k_i \in \mathbb{R}, \ i_n = 0,1,2,3 \ .
 	\end{equation}
 	
-	There is an argumentation given for this in appendix \ref{sec:appPauli}. As it was described by \textcite{Nielsen_Chuang_2010}, it is possible to efficiently simulate the action of $e^{i \sigma_{i_2} \otimes \dots \otimes \sigma_{i_c}}$ onto $c$ qubits in a quantum circuit. 
+	There is an argumentation given for this in appendix \ref{sec:appPauli}. As described by \textcite{Nielsen_Chuang_2010}, it is possible to efficiently simulate the action of $e^{i \sigma_{i_2} \otimes \dots \otimes \sigma_{i_c}}$ onto $c$ qubits in a quantum circuit. 
 	
 	However, it is necessary to proceed with an approximation first, since, in general, $e^{-i\sum_k H_k t} \neq \prod_k e^{-iH_k t}$, as far as the $H_k$ do not commute with each other (see appendix \ref{app:BCHformula}). It is still possible to use the product of $e^{-iH_k t}$ by dividing the time interval $t$ into $n$ small steps, so the error in approximating the exponential of the sum by the product of exponentials is controlled. The most simple approximation is the first-order \textit{Lie-Trotter formula}:
 	\begin{equation}
@@ -372,71 +929,6 @@
 	
 	\subsection{Time-dependent Hamiltonian}
 	
-	\section{Quantum Search}
-	\label{sec:Qsearch}
-	
-	\subsection{Grover's Algorithm}
-	
-	Consider a dataset $T = \{0,1\}^n$ with no structure, and a boolean function $f: \{0,1\}^n \to \{0,1\}$. The set $T$ has $N=2^n$ elements, and let's suppose there is only one $i^* \in T$ which satisfies $f$, i.e. $f(i)=1$ if and only if $i=i^*$. One would like to find that instance $i^*$, when there is no more information about $f$ except that coming from evaluating it on the domain elements -  we think of $f$ as a black-box. Due to the structure absence in the problem, the best we can do classically is to take instances from $T$ and evaluate $f$ until we find the one satisfying $f$. Even if we want to reach to the correct answer with a probability of say $1/2$, we must probe more than half of all instances. Therefore, classically speaking, finding a solution that satisfies $f$ takes $\mathcal{O}(N)$ queries to $f$.
-	
-	 
-	In 1996, \textcite{grover1996} came up with a quantum algorithm to solve this problem, which became known as Grover's algorithm. In Grover's scheme, there is an unitary operator $$O_f |i\rangle = (-1)^{f(i)}|i\rangle$$ which plays the role of the function black-box in the classical setup. It is possible to construct such a quantum oracle from $f$ due to the quantum parallelism feature of quantum computation, as explain by \textcite{Nielsen_Chuang_2010}. The Grover's algorithm can be explained as follows:
-	\\
-	\\ 
-	Consider a superposition of all elements in the domain $T$, $$|\psi\rangle = H^{\otimes n} |0\rangle = \frac{1}{\sqrt{N}}\sum_{i = 0}^{N-1} |i\rangle$$ which can be written as $$|\psi\rangle =  \sin \theta |good\rangle +  \cos \theta |bad\rangle$$ where we have defined
-	$$
-	\begin{cases}
-		|good\rangle = |i^*\rangle,\\
-		|bad\rangle = \frac{1}{\sqrt{N-1}}\sum_{i: f(i)=0} |i\rangle,\\
-		\sin \theta = \frac{1}{\sqrt{N}}
-	\end{cases}
-	$$
-	
-	The good state encodes the solution we are searching for. A measurement over the state $|\psi\rangle$ will outcome the desired state with probability $p = 1/N$. The expected number of measurements, $\mathbb{E}[K]$, that one needs in order to obtain the good state is 
-	
-	$$\mathbb{E}[K] = \sum_{k=0}^{\infty}p (1-p)^{k-1}k = \frac{1}{p}$$
-	
-	So it takes $\mathcal{O}(N)$ measurements over $|\psi\rangle$ until we obtain the good solution. This was not hard to predict since all we are doing is to a follow a classical strategy of randomly probing different elements of the domain.
-	
-	The main idea behind the algorithm is to use the quantum oracle $O_f$ to mark the good state with a minus sign in its phase relative to bad state's phase, and then use destructive interference to amplify the probability of measuring the good state. We accomplish this with the following unitary operator $$G = R O_f = (2|\psi\rangle \langle \psi|-I)O_f$$ which acts in the initial state as follows
-	\begin{align*}
-		G|\psi\rangle &= |good\rangle=(2|\psi_0\rangle \langle \psi_0|-I) (-\sin \theta |good\rangle +  \cos \theta |bad\rangle)\\
-		&=(-2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta)|good\rangle + (2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta)|bad\rangle
-	\end{align*}
-	which seems to have very complicated amplitudes, however these can be simplify by noticing that the amplitude of the bad state can be written as:
-	$$2\cos^3 \theta  - \cos \theta - 2\sin^2\theta \cos \theta = 2\cos \theta \cos 2\theta - \cos \theta = \cos 3\theta$$
-	where the last equality is easily justified by the recursive definition of the Chebyshev polynomials of the first kind $$T_n(x) = 2xT_{n-1}(x) - T_{n-2}(x), \text{ with } T_n( cos\theta) = \cos n\theta.$$ Analogously, for the amplitude of the good state we have: 
-	$$
-		- 2\sin^3 \theta + \sin \theta + 2\sin\theta \cos^2 \theta = 2 \cos\theta  \sin 2\theta - 2\sin \theta = \sin 3\theta,
-	$$
-	where this time we used the recursive definition of the Chebyshev polynomials of the second kind $$U_n(x) = 2xU_{n-1}(x) - U_{n-2}(x), \text{ with } U_n(\cos\theta) \sin \theta= \sin (n+1)\theta.$$ We can then write $$G|\psi\rangle = \sin 3\theta |good\rangle + \cos 3\theta |bad\rangle. $$ Assuming $\theta$ small ($N$ is large), we conclude that we have increased the amplitude of the good state by acting with $G$ on the state $|\psi\rangle$. We can proceed by applying $G$ successively and continue amplifying the desired amplitude. To justify this one only needs to notice that $G$ consists of two successive reflections in the Hilbert space where $|\psi\rangle$ lives: $O_f$ reflects about the bad state, and $R$ reflects about the the direction defined by $|\psi\rangle$. Since the reflection axis are not parallel, their joint action can be interpreted as a rotation. Also notice that $G$ leaves the subspace spanned by the basis $\mathcal{B} = \{|bad\rangle, |good\rangle\}$ invariant. In this subspace, $G$ has the following form
-	$$G|_\mathcal{B} = 
-	\begin{bmatrix}
-		\cos(2\theta) & -\sin(2\theta) \\
-		\sin(2\theta) & \cos(2\theta) \\
-	\end{bmatrix}
-	$$ 
-	which precisely coincides with a rotation by $2\theta$ (counterclockwise) in this 2-dimensional space. Consequently, we can write the resulting state after $k$ application of $G$ as 
-	$$G^k |\psi\rangle = \sin(2k+1)\theta |good\rangle +  \cos(2k+1)\theta |bad\rangle
-	$$
-	Then, in order to maximize the probability of measuring the good solution we must ensure $\sin (2k+1)\theta \sim 1$, what implies $k \sim \frac{\pi}{4} \theta^{-1} $. Under the assumption of small $\theta$ we have $\sin\theta = \mathcal{O}(\theta)$, so then we obtain $$k = \mathcal{O}(\sqrt{N})$$ applications of $G$, each of which uses one query to the quantum oracle $O_f$.
-	
-	\begin{theorem}(\textcite{grover1996})
-		Let $f:\{0,1\}^n \to \{0,1\}$ be a boolean function, and $x^* \in \{0,1\}^n$ such that $f(x)=1$ if and only if $x=x^*$. It is possible to find one input that satisfies $f$ with $\mathcal{O}(\sqrt{N})$ quantum queries to $O_f$.
-	\end{theorem}
-	
-	Later on, \textcite{Boyer1998} generalized this result when there are more than one instance in $T$ satisfying $f$. More specifically, suppose the number of elements satisfying $f$ is known and equal do $M < N$. Then, the objective is to find one of these elements, which we can refer to as solutions of $f$. To do this, one directly employs the Grover's search routine in order to prepare a state for which the probability of measuring a solution is $\mathcal{O}(1)$. To avoid 
-	
-	\begin{theorem}(\textcite{Boyer1998})
-		Let $f:\{0,1\}^n \to \{0,1\}$ be a boolean function, and $M$ the number of inputs $x \in \{0,1\}^n$ for which $f$ is satisfied, i.e. $t = |\{x \in \{0,1\}^n : f(x) = 1 \}|$. It is possible to find one input that satisfies $f$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries of $O_f$.
-	\end{theorem}
-	\subsubsection{Grover's Algorithm is Optimal}
-	\subsection{Quantum Search using QSVT}
-	
-	\subsection{Quantum Minimum Finding}
-	\textcite{durr1999}
-	\subsection{Quantum Amplitude Amplification}
-	\label{sec:QAAmp}
 	
 	\section{Solving Linear Systems}
 	\subsection{The HHL Algorithm}
