@@ -1,6 +1,6 @@
-\usepackage[a4paper,margin=1in]{geometry}
+\usepackage[a4paper,left=3cm, right=3cm, top=2.5cm, bottom=2.5cm]{geometry}
 \usepackage{setspace}
-%\onehalfspacing
+\onehalfspacing
 
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue, urlcolor=blue]{hyperref}
 
@@ -38,6 +38,14 @@
 \newtheorem{remark}{Remark}
 \theoremstyle{definition}
 \newtheorem{definition}{Definition}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{wedgeblue}{RGB}{40,110,180}
+\definecolor{wedgered}{RGB}{222,45,95}
+
+\usepackage{mdframed}
+
 
 \usepackage[style=numeric, sorting=none, backend = biber]{biblatex}
 \addbibresource{refs.bib}

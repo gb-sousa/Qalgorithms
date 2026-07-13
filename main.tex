@@ -1,8 +1,7 @@
 \documentclass[a4paper, 11pt]{article}
 \input{preamble}
 
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+
 
 \title{\textbf{Notes on Quantum Algorithms}}
 \author{Gonçalo de Sousa\\
@@ -29,13 +28,149 @@
 	\subsection{Quantum circuit model}
 	\subsection{Quantum parallelism}
 	\label{sec:q_par}
+	\subsection{Oracle model}
 	
-		\section{Quantum search}
-	\label{sec:Qsearch}
+	
+	\section{Quantum amplitude amplification}
+	\label{sec:QAA}
+
+	Consider a classical algorithm that solves a certain problem with a success probability $p$. If one repeats the algorithm $k$ times, then the probability of having at least one successful solution becomes $kp + \mathcal{O}(k^2p^2)$. This repetition strategy can be seen as a boosting of the success probability of the algorithm. Note that for $kp$ small, at first order, the probability increases linearly with the number of applications of the algorithm.  
+
+	In the quantum setting, consider the algorithm encoded by the unitary $U$ that prepares the $n$-qubit state $|\psi\rangle$, i.e., $U|0^{n}\rangle = |\psi\rangle$. This state consists of a superposition of two orthogonal states, 
+	\begin{equation}
+		|\psi\rangle = \sqrt{p}|\text{good}\rangle + \sqrt{1-p}|\text{bad}\rangle,
+	\end{equation}
+	where $|\text{good}\rangle$ is a normalized $n$-qubit state storing possible solutions to a given problem, while the state $|\text{bad}\rangle$ does not encode any solution. 
+	
+	The probability of success of the quantum algorithm is the probability of measuring the `good' state, in this case, $p$. Thus, the quantum analogue of boosting the success probability of the algorithm would be to amplify the amplitude associated with the good state. The \textit{quantum amplitude amplification} (QAA) was introduced by \textcite{Brassard_2002}, and it works as follows.
+	
+	For convenience, the state resulting from the algorithm is going to be written as
+	\begin{equation}
+		\label{eq:intial_state_AA}
+		|\psi\rangle =  \sin \theta |\text{good}\rangle +  \cos \theta |\text{bad}\rangle,
+	\end{equation}
+	where we defined $\sin \theta = \sqrt{p}$, so that $\theta \in [0,\pi/2]$. We assume access to an operator $O$ acting as
+	\begin{equation}
+		\label{eq:qaa_oracle}
+		\begin{split}
+			&O |\text{good}\rangle|b\rangle = |\text{good}\rangle|b \oplus 1\rangle,\\
+			&O |\text{bad}\rangle|b\rangle  = |\text{bad}\rangle|b\rangle,
+		\end{split}
+	\end{equation}
+	where $b \in \{0,1\}$.
+
+	This operator flips an ancilla qubit controlled on the first register being on the good state. In other words, it works as an oracle that marks the solutions to the problem at hand. 
+
+	Making use of this oracle, we build an operator $R_o$ that employs a reflection about the `bad' state, in the subspace spanned by $\mathcal{B}=\{|\text{bad}\rangle,|\text{good}\rangle\} $. This reflection is implemented by the following circuit, in which the oracle is called once.
+	\begin{figure}[!htbp]
+		\centering
+		\scalebox{1}{ 
+		\begin{quantikz}[row sep={1cm,between origins}, column sep=0.5cm]
+				\lstick{$\ket{0_a}$} & \gate{X}  & \gate{H} &  \gate[wires = 2]{O}& \gate{H} & \gate{X} &  \\
+				\lstick{$n$-qubit \\ state} & \qwbundle{} & & & & & 
+		\end{quantikz}
+		}
+		\caption{Circuit that implements the reflection $R_o$. The oracle $O$ is applied once, and the ancilla qubit, which is denoted by the subscript $a$, starts and ends on the zero-state.}
+		\label{fig:qaa_reflector_1}
+	\end{figure}
+
+	The action of this reflection on the basis $\mathcal{B}$ is as follows,
+	\begin{equation}
+		\begin{split}
+			&R_o |\text{good}\rangle = - |\text{good}\rangle,\\
+			&R_o |\text{bad}\rangle = |\text{bad}\rangle,
+		\end{split}
+	\end{equation}
+	where we omitted the ancilla qubit for simplicity, since it remains in the same state.
+
+	Next, we define a second operator $R_\psi$ that also employs a reflection in the same subspace, but this time about the initial state $|\psi\rangle$. Such reflection results from the transformation defined as
+	\begin{equation}
+		\label{eq:reflector}
+		R_\psi = 2|\psi\rangle \langle \psi| - I_n = U(2|0^{n}\rangle \langle 0^{n}| - I_n) U^\dagger,
+	\end{equation}
+	which can be implemented provided the access to $U$ and $U^\dagger$. The circuit representation of this operator is the following.
+	\begin{figure}[!htbp]
+		\centering
+		\scalebox{1}{
+		\begin{quantikz}[row sep={1cm,between origins}, column sep=0.5cm]
+				\lstick{$\ket{0_a}$} & & & \gate{X} & \targ{} & \gate{Z} & \targ{} & \gate{X} & & \\
+				\lstick[wires = 1]{$n$-qubit \\ state} & \qwbundle{} &\gate[wires = 1]{U^\dagger} & \gate{X^{\otimes n}} & \ctrl{-1} & & \ctrl{-1} & \gate{X^{\otimes n}} & \gate[wires = 1]{U} & \qw 
+		\end{quantikz}}
+		\caption{Circuit representation of the reflection $R_\psi$. The algorithm $U$ and its inverse $U^\dagger$ are applied once each, and the ancilla qubit, denoted by the subscript $a$, starts and begins in the zero-state.}
+		\label{fig:qaa_reflector_2}
+	\end{figure}
+
+	The composition of these two reflections defines the operator $Q = R_\psi R_o$, whose action on each state of the basis $\mathcal{B}$ is as follows,
+
+	\begin{equation}
+		\begin{split}
+			&Q |\text{good}\rangle = \cos 2\theta |\text{good}\rangle - \sin 2\theta |\text{bad}\rangle,\\
+			& Q |\text{bad}\rangle = \sin 2\theta |\text{good}\rangle + \cos 2\theta |\text{bad}\rangle.
+		\end{split}
+	\end{equation}
+	Thus, $Q$ leaves the subspace spanned by $\mathcal{B}$ invariant. In this subspace, in the basis $\mathcal{B}$, the matrix representation of $Q$ is given by
+	\begin{equation}
+		\left[Q\right]_\mathcal{B} = 
+		\begin{pmatrix}
+			\cos 2\theta & -\sin 2\theta \\
+			\sin 2\theta & \cos 2\theta
+		\end{pmatrix},
+	\end{equation}
+	which corresponds to a rotation by an angle of $2\theta$. 
+
+	It follows that after $m$ applications of $Q$ on the state $|\psi\rangle$, this is rotated by an angle of $2m\theta$, such that the resulting state is
+	\begin{equation}
+		\label{eq:Q_m}
+		Q^m |\psi\rangle = \sin\left((2m+1)\theta\right) |\text{good}\rangle + \cos\left((2m+1)\theta\right) |\text{bad}\rangle.
+	\end{equation}
+	
+	Assuming that the initial success probability $p$ is small, so the angle $\theta$ is also small, we can interpret this routine as rotating $|\psi\rangle$ towards $|\text{good}\rangle$, i.e.,  amplifying the amplitude associated with the good state, as represented in Fig.~\ref{fig:quantum_AA}. This geometric interpretation fails when $p = 0$ or $p = 1$, because $|\psi\rangle$ would be equal to $|\text{bad}\rangle$ or $|\text{good}\rangle$, respectively, and no rotation occurs. Nevertheless, the following conclusions about the success probability remain valid.
+
+	Note that to obtain the state in eq.~(\ref{eq:Q_m}), we used $m$ queries to the oracle $O$. Additionally, the algorithm $U$ was applied $m+1$ times, and its inverse $U^\dagger$ was applied $m$ times. Summing these contributions, the total number of applications of the algorithm was $k = 2m + 1$. 
+	
+	When measuring that state, the probability of success is $\sin^2\left(k\theta\right) = k^2 p + \mathcal{O}\left(k^4p^2\right)$. For $k^2p$ small, at first order, the probability of success increases quadratically with the number of applications of the algorithm. Therefore, to increase the success probability by a given amount, this quantum routine employs the quantum algorithm a number of times that scales with the square root of the number of times that would be needed in the classical setting.
+	
+	This quadratic improvement leads to an algorithmic advantage when solving some problems, as we will see next.
+
+
+	\begin{figure}[!htbp]
+		\centering
+		\begin{tikzpicture}[>=Stealth, line width=2pt,scale=1.2, font=\Large]
+			\begin{scope}[xshift=0cm]
+				% Axes
+				\draw[->] (-0.5,0) -- (4,0) node[right] {$|\text{bad}\rangle$};
+				\draw[->] (0,-0.5) -- (0,4) node[above left] {$|\text{good}\rangle$};
+				
+				% Vectors (Polar coordinates: angle:length)
+				\draw[->,thick] (0,0) -- (10:4) node[right] {$|\psi\rangle$};
+				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$Q|\psi\rangle$};
+				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$Q^m|\psi\rangle$};
+				
+				% Angle Arcs
+				% Arc for \theta
+				\draw[thick] (2.2,0) arc (0:10:2.2);
+				\node at (4.8:2.6) {$\theta$};
+				
+				% Arc for 2\theta
+				\draw[thick] (10:2.7) arc (10:30:2.7);
+				\node at (20:3) {$2\theta$};
+
+
+				\node at (1.5, 2) {\dots};
+			\end{scope}
+		\end{tikzpicture}
+		\caption{Illustration of quantum amplitude amplification.}
+		\label{fig:quantum_AA}
+	\end{figure}
+	
 	
 	\subsection{Grover's algorithm}
 	\label{sec:grover}
-	Consider a set $T = \{1,\dots,N\}$ with $N = 2^n$ distinct elements. Each element is represented by a binary string of length $n$. There is function $f$ evaluating elements from $T$ to $\{0,1\}$. It is guaranteed to exist a unique marked element $i_0 \in T$ that verifies $f$, i.e., for any $i \in T$
+
+	Although it was presented first in this work, historically, the QAA \cite{Brassard_2002} was proposed as a generalization of Grover's algorithm \cite{grover1996}. This algorithm solves an unstructured search problem with a quadratic speedup over the classical approach. We are going to review Grover's algorithm within the general formalism of QAA.
+
+
+	Consider a set $T = \{1,\dots,N\}$ with $N = 2^n$ distinct elements. Each element is represented by a binary string of length $n$. There is boolean function $f$ evaluating elements from $T$ to $\{0,1\}$. It is guaranteed to exist a unique `good' element $i_0 \in T$ that verifies $f$, i.e., for any $i \in T$,
 	\begin{equation}
 		f(i) = 
 		\begin{cases}
@@ -43,115 +178,105 @@
 		0, \ i \neq i_0.
 		\end{cases}
 	\end{equation}
-	The function $f$ works as a black-box in the sense that the only information we can get about it comes exclusively be evaluating it over its domain. We would like to find the marked element $i_0$. This is an example of an unstructured search problem.
+	The function $f$ works as a black-box in the sense that the only information we can get about it comes exclusively be evaluating it over its domain. The problem is to find the element $i_0$. This is an example of an unstructured search problem.
 
 	\begin{problem}
 		\label{prob:search}
 		Let $f:T \to \{0,1\}$ be a black-box function, and $i_0 \in T$ be the unique element that verifies $f(i_0)=1$. Find $i_0$.	
 	\end{problem}
 	
-	Due to absence of structure in the problem, the best we can do classically is to pick instances from $T$ and evaluate $f$ until we find the marked element. In the worst case scenario, we would need to evaluate the function $(N-1)$ times before getting into the solution. 
+	In the absence of more structure in the function $f$, the best one can do classically is to pick instances from $T$ and evaluate $f$ on them until we find the marked element. In the worst case scenario, we would need to evaluate the function $N-1$ times before getting into the solution. 
 	
 	Measuring the number of times one needs to query a black-box in order to solve a problem provides a systematic way of evaluating the complexity of an algorithm. Indeed, by disregarding the computational cost of evaluating $f$, this measure provides lower bounds to the computational complexity. This complexity model is called query complexity.  In this model, we say that the classical solution to the Problem \ref{prob:search} has query complexity $\mathcal{O}(N)$.
 	
 	
-	In 1996, \textcite{grover1996} came up with a quantum algorithm to solve this problem, which became known as the Grover's algorithm. This quantum algorithm relies on access to an oracle 
+	In the quantum setting, the function $f$ is evaluated by means of the following unitary, 
 	\begin{equation}
-		U_f |i,x\rangle = |i,x \oplus f(i)\rangle, \ i \in T, x \in \{0,1\}. 
+		O_f |i,b\rangle = |i,b \oplus f(i)\rangle, \ i \in T, \  b \in \{0,1\}. 
 	\end{equation}
-	As any classical computation can be simulated in a quantum computer (sec. \ref{sec:q_par}), such an unitary exists. Applying the unitary $U_f$ is the quantum analog of evaluating the black-box function $f$. The query complexity of Grover's algorithm corresponds to the number of applications of $U_f$. 
-	
-	The operator $U_f$ can be used to encode $f$ in the phase, as follows
-	\begin{equation}
-		\begin{split}
-		|i,0\rangle \xrightarrow{I \otimes HX}& |i,-\rangle =  \frac{1}{\sqrt{2}}\left(|i,0\rangle - |i,1\rangle\right) \\
-		\xrightarrow{U_f}& \frac{1}{\sqrt{2}} \left(|i,f(i)\rangle - |i,1 \oplus f(i)\right) = (-1)^{f(i)}|i, - \rangle \\
-		\xrightarrow{I \otimes XH}& (-1)^{f(i)} |i,0\rangle.
-		\end{split}
-	\end{equation}
-	We group this sequence of transformations into a single operator $O_f$, whose action can be written as
-	\begin{equation}
-		O_f |i\rangle = (-1)^{f(i)} |i\rangle,
-	\end{equation}
-	where the ancilla qubit was hidden for simplicity. Notice than when acting with $O_f$ we are applying the oracle $U_f$ once. Thus, the query complexity can also be measured as the number of applications of $O_f$. 
+	As any classical computation can be simulated in a quantum computer (sec.~\ref{sec:q_par}), such a unitary exists. Since applying the unitary $O_f$ is the quantum analog of evaluating $f$, the quantum query complexity corresponds to the number of applications of $O_f$. 
 
-	The Grover's algorithm works as follows. One begins by creating a superposition of all elements in the domain $T$, by applying $n$ Hadamard gates on $n$ qubits initialized in state $|0\rangle$,
+	The Grover's search algorithm works as follows. We begin by creating a superposition of all elements from the domain $T$, by applying $n$ Hadamard gates on $n$ qubits initialized in the zero-state,
 	\begin{equation}
-		|\psi\rangle = H^{\otimes n} |0^n\rangle = \frac{1}{\sqrt{N}}\sum_{i = 0}^{N-1} |i\rangle.
+		H^{\otimes n} |0^n\rangle  \coloneqq |\psi\rangle = \frac{1}{\sqrt{N}}\sum_{i = 0}^{N-1} |i\rangle,
 	\end{equation}
-	We introduce the following definitions by convenience,
-	\begin{equation}
-		|\text{good}\rangle = |i_0\rangle, \ |\text{bad}\rangle = \frac{1}{\sqrt{N-1}}\sum_{i \neq i_0} |i\rangle, \ \sin \theta = \frac{1}{\sqrt{N}},
-	\end{equation}
-	such that the state above can be written as
+	which can be rewritten as
 	\begin{equation}
 		\label{eq:good}
 		|\psi\rangle =  \sin \theta |\text{good}\rangle +  \cos \theta |\text{bad}\rangle,
 	\end{equation}
-	The `good' state corresponds to the solution we are searching for. 
+	based on the following definitions,
+	\begin{equation}
+		\begin{split}
+			&|\text{good}\rangle \coloneqq |i_0\rangle,\\
+			&|\text{bad}\rangle \coloneqq \frac{1}{\sqrt{N-1}}\sum_{i \neq i_0} |i\rangle,
+		\end{split}
+	\end{equation}
+	and $\sin \theta = 1/\sqrt{N}$.
 	
-	By acting with the operator $O_f$ on the state $|\psi\rangle$ one obtains,
-	\begin{equation}
-		O_f |\psi\rangle = -\sin \theta |\text{good}\rangle +  \cos \theta |\text{bad}\rangle,
-	\end{equation}
-	which corresponds to a reflection about the subspace orthogonal to the state $|\text{good}\rangle$. Thus, the subspace spanned by $ \mathcal{B}=\{|\text{good}\rangle,|\text{bad}\rangle\} $ is invariant under $O_f$. 
+	This would correspond to the quantum algorithm that prepares the initial state in QAA, so, in this case, $U = H^{\otimes n}$.  The success probability of getting the solution $i_0$ when measuring this state is $p = 1/N$. The objective is to amplify this amplitude, until the probability of success is sufficiently close to one.
+
+	Note that the operator $O_f$ flips the ancilla qubit when controlled on the good state, and not when controlled on the bad state. Thus, the operator $O_f$ plays the role of the oracle $O$ required in QAA, which is then used to employ the reflection $R_o$, with the same circuit as shown in Fig.~\ref{fig:qaa_reflector_2}.
+
 	
-	Next, one applies another reflection, but this time about the initial state $|\psi\rangle$. Such reflection results from the action of the Householder reflector defined as
-	\begin{equation}
-		R_\psi = 2|\psi\rangle \langle \psi| - I = H^{\otimes n}(2|0^n\rangle \langle 0^n| - I) H^{\otimes n},
-	\end{equation}
-	which can built with Hadamard gates, and a reflector about the $n$-zero state that uses an ancilla qubit, as shown in Fig.~\ref{fig:reflector}.
+	% The operator $U_f$ can be used to define an oracle $O$ 
+	% \begin{equation}
+	% 	\begin{split}
+	% 	|i,0\rangle \xrightarrow{I_n \otimes HX}& |i,-\rangle =  \frac{1}{\sqrt{2}}\left(|i,0\rangle - |i,1\rangle\right) \\
+	% 	\xrightarrow{U_f}& \frac{1}{\sqrt{2}} \left(|i,f(i)\rangle - |i,1 \oplus f(i)\right) = (-1)^{f(i)}|i, - \rangle \\
+	% 	\xrightarrow{I_n \otimes XH}& (-1)^{f(i)} |i,0\rangle.
+	% 	\end{split}
+	% \end{equation}
 
-	\begin{figure}[!htbp]
-		\centering
-		\scalebox{1}{ 
-		\begin{quantikz}[row sep={1cm,between origins}, column sep=0.5cm]
-				\lstick{$\ket{0}$} & \gate{X}  & \gate{H} & \targ{}  & \gate{H} & \gate{X} &\qw  \\
-				\lstick{$\ket{\psi}$} & \gate{H^{\otimes n}} & \gate{X^{\otimes n}} & \ctrl{-1} & \gate{X^{\otimes n}} & \gate{H^{\otimes n}} & \qw 
-		\end{quantikz}
-		}
-		\caption{Reflector about the initial state, $R_\psi$}
-		\label{fig:reflector}
-	\end{figure}
+	% Omitting the ancilla qubit for simplicity, the action of the circuit on the domain elements is given by,
+	% \begin{equation}
+	% 	O |i\rangle = (-1)^{f(i)} |i\rangle.
+	% \end{equation}
+	% This transfers to an action on the `good' and `bad' states exactly as required in eq.~(\ref{eq:qaa_oracle}). Notice that when acting with $O$ we are applying $U_f$ once. Thus, the query complexity can also be measured as the number of applications of the oracle. 
 
-	We define the Grover operator $G = R_\psi O_f$ that acts by performing this sequence of two reflections. The action of $G$ in the two states of the basis $\mathcal{B}$ is
+	The other reflection used in QAA can be implemented easily, given that the preparing algorithm is just composed by Hadamard gates,
 	\begin{equation}
-		G |\text{good}\rangle = \cos 2\theta |\text{good}\rangle - \sin 2\theta |\text{bad}\rangle, \ G |\text{bad}\rangle = \sin 2\theta |\text{good}\rangle + \sin 2\theta |\text{bad}\rangle.
+		R_\psi = H^{\otimes n}(2|0^n\rangle \langle 0^n| - I_n) H^{\otimes n}.
 	\end{equation}
-	Thus, $G$ leaves the subspace spanned by $\mathcal{B}$ invariant. In matrix notation, the action of $G$ on that subspace, in the basis $\mathcal{B}$, is
-	\begin{equation}
-		\left[G\right]_\mathcal{B} = 
-		\begin{pmatrix}
-			\cos 2\theta & \sin 2\theta \\
-			-\sin 2\theta & \cos 2\theta
-		\end{pmatrix},
-	\end{equation}
-	which corresponds to a rotation by an angle of $2\theta$. The Grover operator $G$ acts on the initial state $|\psi\rangle$ by rotating it, being the resulting state as follows.
-	\begin{equation}
-		G |\psi\rangle = \sin 3 \theta |\text{good}\rangle + \cos 3 \theta |\text{bad}\rangle.
-	\end{equation}
-	Given that the angle $\theta$ between the initial state and the `bad' state is small, we can view this operator as rotating the initial state towards the `good' state, i.e., increasing the amplitude associate to the state $|\text{good}\rangle$. As a result, it amplifies the probability of measuring the `good' state.
+	We have the conditions to employ the rotation operator $Q = R_\psi R_o$, and perform the QAA.
 
-	We can keep applying the $G$ until we have a sufficiently high probability of measuring the `good' state, as illustrated in Fig.~\ref{fig:Grover}. To each application of $G$ we refer as a Grover iteration. After $k$ Grover iterations, the resulting state is
-	\begin{equation}
-		G^k |\psi\rangle = \sin\left((2k+1)\theta\right) |\text{good}\rangle + \cos\left((2k+1)\theta\right) |\text{bad}\rangle.
-	\end{equation}
-	It follows there is a probability of measuring the `good' state equal to one, when
-	\begin{equation}
-		\sin\left((2k+1)\theta\right) = 1,
-	\end{equation}
-	which is verified for $k = \left(\pi/2\theta - 1\right)/2$. 
-	Of course, the number of iterations $k$ must be an integer. Following the analysis in \cite{boyer_tight_1998}, we can take $k' = \lfloor \pi/4\theta \rfloor$, such that $|k - k'| \leq 1/2$, and so the probability of not measuring the `good' state is upper bounded by
-	\begin{equation}
-		\cos^2\left((2k'+1)\theta\right) \leq \sin^2 \theta = 1/N,
-	\end{equation}
-	which is negligible when $N  \gg 1$. The number of Grover iterations to have such low probability of failure is bounded by,
-	\begin{equation}
-		k' \leq \frac{\pi}{4\theta} \leq \frac{\pi}{4} \sqrt{N},
-	\end{equation}
-	where we used $\theta = \arcsin(1/\sqrt{N})$. 
+	After $m$ applications of $Q$, and therefore of $O_f$, the resulting state is that written in eq.~(\ref{eq:Q_m}). The probability of measuring the good element is equal to one when
 
-	Since each application of $G$ queries the oracle $O_f$ once, the number queries to the quantum oracle obeys to the same bound. Therefore, the Grover's algorithm has a query complexity of $\mathcal{O}(\sqrt{N})$, which is said to be a quadratic speedup relative to the classical solution. This result is summarize in the following Theorem.
+
+	% We define the Grover operator $G = R_\psi O_f$ that acts by performing this sequence of two reflections. The action of $G$ in the two states of the basis $\mathcal{B}$ is
+	% \begin{equation}
+	% 	G |\text{good}\rangle = \cos 2\theta |\text{good}\rangle - \sin 2\theta |\text{bad}\rangle, \ G |\text{bad}\rangle = \sin 2\theta |\text{good}\rangle + \sin 2\theta |\text{bad}\rangle.
+	% \end{equation}
+	% Thus, $G$ leaves the subspace spanned by $\mathcal{B}$ invariant. In matrix notation, the action of $G$ on that subspace, in the basis $\mathcal{B}$, is
+	% \begin{equation}
+	% 	\left[G\right]_\mathcal{B} = 
+	% 	\begin{pmatrix}
+	% 		\cos 2\theta & \sin 2\theta \\
+	% 		-\sin 2\theta & \cos 2\theta
+	% 	\end{pmatrix},
+	% \end{equation}
+	% which corresponds to a rotation by an angle of $2\theta$. The Grover operator $G$ acts on the initial state $|\psi\rangle$ by rotating it, being the resulting state as follows.
+	% \begin{equation}
+	% 	G |\psi\rangle = \sin 3 \theta |\text{good}\rangle + \cos 3 \theta |\text{bad}\rangle.
+	% \end{equation}
+	% Given that the angle $\theta$ between the initial state and the `bad' state is small, we can view this operator as rotating the initial state towards the `good' state, i.e., increasing the amplitude associate to the state $|\text{good}\rangle$. As a result, it amplifies the probability of measuring the `good' state.
+
+	% We can keep applying the $G$ until we have a sufficiently high probability of measuring the `good' state, as illustrated in Fig.~\ref{fig:Grover}. To each application of $G$ we refer as a Grover iteration. After $k$ Grover iterations, the resulting state is
+
+	% \begin{equation}
+	% 	Q^m |\psi\rangle = \sin\left((2m+1)\theta\right) |\text{good}\rangle + \cos\left((2m+1)\theta\right) |\text{bad}\rangle.
+	% \end{equation}
+
+	\begin{equation}
+		\sin\left((2m+1)\theta\right) = 1,
+	\end{equation}
+	which is verified for the critical value $m^* = \pi/4\theta - 1/2$. 
+	We can take $m = \lfloor \pi/4\theta \rfloor$, such that $|m - m^*| \leq 1/2$, and so the failure probability is upper bounded by 
+	\begin{equation}
+		\cos^2\left((2m+1)\theta\right) \leq \sin^2 \theta = 1/N,
+	\end{equation}
+	which is negligible when $N  \gg 1$ \cite{boyer_tight_1998}. That number of iterations $m$ is upper bounded by $\pi\sqrt{N}/4$. Thus, using amplitude amplification, it is possible to find the good solution with a query complexity of $\mathcal{O}(\sqrt{N})$. This result is stated in the following Theorem.
+	
 
 	% A measurement over the state $|\psi\rangle$ will outcome the desired state with probability $\sin^2 \theta = 1/N$. The expected number of measurements that one needs in order to obtain the good state is given by
 	% \begin{equation}
@@ -183,43 +308,15 @@
 	% $$G^k |\psi\rangle = \sin(2k+1)\theta |good\rangle +  \cos(2k+1)\theta |bad\rangle
 	% $$
 	% Then, in order to maximize the probability of measuring the good solution we must ensure $\sin (2k+1)\theta \sim 1$, what implies $k \sim \frac{\pi}{4} \theta^{-1} $. Under the assumption of small $\theta$ we have $\sin\theta = \mathcal{O}(\theta)$, so then we obtain $$k = \mathcal{O}(\sqrt{N})$$ applications of $G$, each of which uses one query to the quantum oracle $O_f$.
+
 	
 	\begin{theorem}(\textcite{grover1996})
 		Let $f:\{1,\dots,N\} \to \{0,1\}$ be a black-box function, and $i_0 \in \{0,1\}^n$ be the unique element verifying $f(i_0)=1$. It is possible to find $i_0$ with $\mathcal{O}(\sqrt{N})$ quantum queries to $f$.
 	\end{theorem}
-	\begin{figure}[!htbp]
-		\centering
-		\begin{tikzpicture}[>=Stealth, line width=2pt,scale=1.2, font=\Large]
-			\begin{scope}[xshift=0cm]
-				% Axes
-				\draw[->] (-0.5,0) -- (4,0) node[right] {$|\text{bad}\rangle$};
-				\draw[->] (0,-0.5) -- (0,4) node[above left] {$|\text{good}\rangle$};
-				
-				% Vectors (Polar coordinates: angle:length)
-				\draw[->,thick] (0,0) -- (10:4) node[right] {$|\psi\rangle$};
-				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$G|\psi\rangle$};
-				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$G^k|\psi\rangle$};
-				
-				% Angle Arcs
-				% Arc for \theta
-				\draw[thick] (2.2,0) arc (0:10:2.2);
-				\node at (4.8:2.6) {$\theta$};
-				
-				% Arc for 2\theta
-				\draw[thick] (10:2.7) arc (10:30:2.7);
-				\node at (20:3) {$2\theta$};
-
-
-				\node at (1.5, 2) {\dots};
-			\end{scope}
-		\end{tikzpicture}
-		\caption{Illustration of Grover's algorithm.}
-		\label{fig:Grover}
-	\end{figure}
 
 
 
-	\subsection{Multiple marked elements}
+	\subsection{Multiple solutions}
 
 	The Grover's algorithm can be applied when there are $t$ different elements in $T$ for which $f$ evaluates to 1, and we desire to find one of them.
 	
@@ -229,26 +326,32 @@
 	\end{problem}
 
 	
-	In this case, the initial state $|\psi\rangle$ can still be written as in eq.(\ref{eq:good}), but the definition of $\theta$, as well as that of `good'/`bad' state changes to
+	In this case, the initial state $|\psi\rangle$ is the same, and we conveniently write it as in eq.(\ref{eq:good}) but with different definitions,
 	\begin{equation}
-		|\text{good}\rangle = \frac{1}{\sqrt{t}}\sum_{i:f(i)=1} |i\rangle, \ |\text{bad}\rangle = \frac{1}{\sqrt{N-t}}\sum_{i:f(i)=0} |i\rangle, \ \sin \theta = \sqrt{t/N}.
+		\begin{split}
+		&|\text{good}\rangle = \frac{1}{\sqrt{t}}\sum_{i:f(i)=1} |i\rangle, \\
+		&|\text{bad}\rangle = \frac{1}{\sqrt{N-t}}\sum_{i:f(i)=0} |i\rangle,  
+		\end{split}
 	\end{equation}
-	The algorithm works in the same way. We apply a certain number of Grover iterations, increasing the probability of measuring the `good' state. When measuring the `good' state, one gets one of the $t$ marked elements, selected uniformly at random. We can choose the number of Grover iterations to be $k = \lfloor \pi/4\theta\rfloor$ again, and this time the probability of failure is bounded by $t/N$, which is still negligible when $t \ll N$. This number $k$ is now $\mathcal{O}(\sqrt{N/t})$.
+	and $\sin \theta = \sqrt{t/N}$.
+	
+	The algorithm works in the same way. We apply a certain number of rotations by $Q$, increasing the probability of measuring the `good' state. When measuring the `good' state, one gets one of the $t$ `good' elements uniformly at random. We can choose the number of iterations to be $m = \lfloor \pi/4\theta\rfloor$ again, and this time the probability of failure is bounded by $t/N$, which is still negligible when $t \ll N$. This number $m$ is $\mathcal{O}(\sqrt{N/t})$.
 
-	This quantum algorithm still culminates in a quadratic speedup when compared to the classical strategy of evaluating $f$ on its domain until finding a marked element. In that procedure, the expected number of queries to $f$ is $\mathcal{O}(N/t)$.
+	This quantum algorithm does also present a quadratic advantage when compared to the classical strategy of evaluating $f$ on its domain until finding a `good' element. In that procedure, the expected number of queries to $f$ is $\mathcal{O}(N/t)$.
 
 	This generalization of Grover's algorithm was presented by \textcite{boyer_tight_1998}. Their result is summarized in the following Theorem.
 	
 	\begin{theorem}(\textcite{boyer_tight_1998})
-		Let $f:\{1,\dots,N\}^n \to \{0,1\}$ be a black-box function, and $t = |\{i \in \{0,1\}^n : f(i) = 1\}|$. It is possible to find one element $i_0 \in \{0,1\}^n$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
+		Consider $T = \{1,\dots,N\}$, let $f:T \to \{0,1\}$ be a black-box function, and $t = |\{i \in T : f(i) = 1\}|$. It is possible to find one element $i_0 \in T$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
 	\end{theorem}
 
-	\subsection{Unknown number of marked elements}
+	\subsection{Unknown number of solutions}
 
-	In the previous algorithms, the number of iterations $k$ that makes the success probability sufficiently high depends on the number of marked elements $t$. A natural question is what should be the number of iterations when $t$ is unknown. 
+	In the previous algorithms, the number of iterations $m$ that makes the success probability sufficiently high depends on the number of `good' elements $t$. A natural question is what should be the number of iterations when $t$ is unknown. 
 
-	We could try to use the number of iterations that would be needed if there was only one marked state, i.e., $k = \frac{\pi}{4}\sqrt{N}$. As an example, consider that the function's domain has $N=2^{22}$ elements. If there was only one marked element, that number of iterations would culminate in a failure probability smaller than one in a million. However, if the number of marked elements were four instead, the failure probability would be greater than 0.999999. In this last case, the number of iterations $k$ is approximately twice the number that would be needed to achieve a high probability of success. Intuitively, the first half of the Grover iterations brings the initial state $|\psi\rangle$ close to the `good' state, but the second half of iterations keeps rotating that state, distancing it from the `good' state, and, consequently, increasing the probability of measuring the `bad' state. This situation is illustrated in Fig.~\ref{fig:Grover_2}.
-
+	We could try to use the number of iterations that would be needed if there was only one `good' state, i.e., $m = \pi\sqrt{N}/4$. Unfortunately, this does not work, in general. As an example, consider that the function's domain has $N=2^{22}$ elements. If there really was only one `good' element, that number of iterations would culminate in a failure probability smaller than one in a million. However, if the number of solutions were four instead, the algorithm will succeed with probability less than one in a million. 
+	
+	In that specific example, the number of iterations $m$ is approximately twice the number that would be needed to achieve a high probability of success when four solutions exist. Intuitively, the first half of the rotations brings the initial state $|\psi\rangle$ close to the `good' state, but the second half keeps rotating that state, distancing it from the `good' state, and, consequently, increasing the probability of measuring the `bad' state. This situation is illustrated in Fig.~\ref{fig:Grover_2}.
 
 	\begin{figure}[!htbp]
 		\centering
@@ -260,10 +363,10 @@
 				
 				% Vectors (Polar coordinates: angle:length)
 				\draw[->,thick] (0,0) -- (10:4) node[right] {$|\psi\rangle$};
-				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$G|\psi\rangle$};
-				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$G^k|\psi\rangle$};
-				\draw[->, thick] (0,0) -- (100:4) node at (115:3.8) {$G^{k+1}|\psi\rangle$};
-				\draw[->, red,thick] (0,0) -- (165:4) node[above left] {$G^{2k}|\psi\rangle$};
+				\draw[-> ,thick] (0,0) -- (30:4) node[right] {$Q|\psi\rangle$};
+				\draw[->,thick] (0,0) -- (80:4) node at (68:3.7) {$Q^{\frac{m}{2}}|\psi\rangle$};
+				\draw[->, thick] (0,0) -- (100:4) node at (115:3.8) {$Q^{\frac{m}{2}+1}|\psi\rangle$};
+				\draw[->, red,thick] (0,0) -- (165:4) node[above left] {$Q^{m}|\psi\rangle$};
 				
 				% Angle Arcs
 				% Arc for \theta
@@ -279,32 +382,33 @@
 				\node at (-1.5, 2) {\dots};
 			\end{scope}
 		\end{tikzpicture}
-		\caption{Overshooting problem in Grover's algorithm.}
+		\caption{Overshooting problem in quantum amplitude amplification.}
 		\label{fig:Grover_2}
 	\end{figure}
 
-	In general, using the number of iterations as if there was only one solution does not work. The excess of iterations can be such that the resulting state deviates from the `good' state without ever approaching it again.
+	% This overshooting problem extends to the general framework of QAA when the success $p$ probability is not known.
 
+	% In general, using the number of iterations as if there was only one solution does not work. The excess of iterations can be such that the resulting state deviates from the `good' state without ever approaching it again.
 
-	It is possible to use Grover's algorithm to find a marked element, even when the number of these is not known. An algorithm to accomplish that was developed by \textcite{boyer_tight_1998}, and it is described below.
+	In this situation, we can still rely on Grover's algorithm to find a `good' element, albeit in a more elaborate way. The algorithm to accomplish that was developed by \textcite{boyer_tight_1998}, and we describe it below.
 
-	The algorithm is specially designed for the case in which $t \leq 3N/4$. Otherwise, classical sampling finds the solution with expected number of queries in $\mathcal{O}(1)$. 
+	First, we assume that $t \leq 3N/4$. Otherwise, classical sampling finds the solution with a constant expected number of queries. 
 
-	The idea of the algorithm is to perform multiple searches following Grover's baseline, such that the number of Grover iterations allowed in each search increases progressively, until the marked element is found. The maximum number of iterations is $k = \sqrt{N}$, an upper bound corresponding to the case when $t=1$. A parameter $\lambda$, with value between $1$ and $4/3$, controls the increasing in the number of iterations allowed per search. 
+	The idea of the algorithm is to perform multiple Grover searches, where the maximum number of iterations allowed increases with each new search, until the marked element is found. The maximum number of iterations is $\sqrt{N}$. A parameter $\lambda$, with value between $1$ and $4/3$, controls the increasing in the number of iterations allowed.
 
 	\begin{algorithm}
 		\caption*{Quantum search}
 		\begin{algorithmic}[]
 			\STATE \textbf{Inputs:} black-box $f$
-			\STATE \textbf{Outputs:} marked element $i_0$
+			\STATE \textbf{Outputs:} `good' element $i_0$
 			\STATE \textbf{Procedure:} 
 			\begin{enumerate}
-				\item Initialize $m = 1$ and $\lambda = 6/5$.
-				\item Choose $k$ uniformly at random among the nonnegative integers smaller than $m$.
-				\item Apply $k$ Grover iteration starting from the initial state $|\psi\rangle$.
+				\item Initialize $\ell = 1$ and $\lambda = 6/5$.
+				\item Choose $m$ uniformly at random among the nonnegative integers smaller than $\ell$.
+				\item Apply $m$ iterations starting from the initial state $|\psi\rangle$.
 				\item Measure. Let $i$ be the outcome.
 				\item If $f(i) = 1$, the problem is solved. Return $i$.
-				\item Otherwise, set $m = \min(\lambda m, \sqrt{N})$ and go back to step 2.
+				\item Otherwise, set $\ell = \min \left(\lambda \ell, \sqrt{N}\right)$ and go back to step 2.
 			\end{enumerate}
 		\label{algo:quantum_search}
 		\end{algorithmic}
@@ -312,41 +416,41 @@
 	This algorithm generalizes the result of the previous section to the following Theorem.
 
 	\begin{theorem}(\textcite{boyer_tight_1998})
-		Let $f:\{0,1\}^n \to \{0,1\}$ be a black-box function, and $t = |\{i \in \{0,1\}^n : f(i) = 1\}|$ possibly unknown. It is possible to find one element $i_0 \in \{0,1\}^n$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
+		Consider  $T = \{1,\dots,N\}$, let $f:T \to \{0,1\}$ be a black-box function, and $t = |\{i \in T : f(i) = 1\}|$ possibly unknown. It is possible to find one element $i_0 \in T$ that verifies $f(i_0) = 1$ with $\mathcal{O}(\sqrt{N/t})$ quantum queries to $f$.
 	\end{theorem}
 
 	\begin{proof}
-	This proof uses the following trigonometric identity, for any $\alpha \in \mathbb{R}$, and any $m \in \mathbb{N}$,
+	This proof uses the following trigonometric identity, for any $\alpha \in \mathbb{R}$, and any $\ell \in \mathbb{N}$,
 
 	\begin{equation}
 		\label{eq:trig_id}
-		\sum_{j=0}^{m-1} \cos\left((2j+1)\alpha\right) = \frac{\sin (2 m \alpha)}{2\sin \alpha}.
+		\sum_{j=0}^{\ell-1} \cos\left((2j+1)\alpha\right) = \frac{\sin (2 \ell \alpha)}{2\sin \alpha}.
 	\end{equation}
 	 
-	Following the notation of last sections, define $\sin^2 \theta = t/N$. In each loop of the algorithm, the number of iterations $k$ is chosen uniformly at random between $0$ and $m-1$. The success probability of Grover's procedure in each loop is given by
+	Following the notation of last sections, define $\sin^2 \theta = t/N$. In each loop of the algorithm, the number of iterations $m$ is chosen uniformly at random between $0$ and $\ell-1$. The success probability of Grover's procedure in each loop is given by
 	\begin{equation}
-		P_m = \sum_{j=0}^{m-1} P\{k=j\}\cdot \sin^2\left((2j+1)\theta\right),
+		P_\ell = \sum_{j=0}^{\ell-1} P\{m=j\}\cdot \sin^2\left((2j+1)\theta\right),
 	\end{equation}
-	where $P\{k=j\} = 1/m$ is the probability of $k$ being any integer $j$ between $0$ and $m-1$. Simplifying the expression and making use of the identity in eq.~(\ref{eq:trig_id}), the success probability is exactly
+	where $P\{m=j\} = 1/\ell$ is the probability of $m$ being any integer $j$ between $0$ and $\ell-1$. Simplifying the expression and making use of the identity in eq.~(\ref{eq:trig_id}), the success probability is exactly
 	\begin{equation}
-		P_m = \frac{1}{2} - \frac{\sin(4m\theta)}{4m\sin 2\theta}.
+		P_\ell = \frac{1}{2} - \frac{\sin(4\ell\theta)}{4\ell\sin 2\theta}.
 	\end{equation}
-	Define $m_0 = 1/\sin(2\theta)$. We conclude from the expression above that for any $m \geq m_0$, the probability of finding a marked element after the corresponding Grover search is at least $1/4$. We then separate the analysis of the algorithm in two parts: the preliminary stage, when $m < m_0$, and the critical stage, when $m \geq m_0$.
+	Define $\ell_0 = 1/\sin(2\theta)$. We conclude from the expression above that for any $\ell \geq \ell_0$, the probability of finding a marked element after the corresponding Grover search is at least $1/4$. We then separate the analysis of the algorithm in two parts: the preliminary stage, when $\ell < \ell_0$, and the critical stage, when $\ell \geq \ell_0$.
 
-	In the preliminary stage, if we are sitting on the $s$-th loop of the algorithm the expected value of $k$ is $(\lambda^{s-1} - 1)/2$. The number of loops in the preliminary stage is $\lceil \log_\lambda m_0 \rceil$. Thus, the expected number of Grover iteration in the preliminary stage is
+	In the preliminary stage, if we are sitting on the $s$-th loop of the algorithm the expected value of $m$ is $(\lambda^{s-1} - 1)/2$. The number of loops in the preliminary stage is $\lceil \log_\lambda \ell_0 \rceil$. Thus, the expected number of iterations in the preliminary stage is
 	\begin{equation}
-		\sum_{s=1}^{\lceil \log_\lambda m_0 \rceil} (\lambda^{s-1} - 1)/2 <  \frac{\lambda}{2\lambda-2}m_0 = 3m_0.
+		\sum_{s=1}^{\lceil \log_\lambda \ell_0 \rceil} (\lambda^{s-1} - 1)/2 <  \frac{\lambda}{2\lambda-2}\ell_0 = 3\ell_0.
 	\end{equation}
 
 	If the critical stage is reached, every additional Grover search has a success probability $p > 1/4$. The probability of having a success only after $u$ loops in the critical stage is given by $p(1-p)^{u-1}$. Thus, the expected number of Grover iterations until finding a marked state is upper bounded by
 	\begin{equation}
 		\begin{split}
-		\sum_{u = 1}^{\infty} p\left(1-p\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda m_0 \rceil + u - 1} - 1}{2} &\leq
-		\sum_{u = 1}^{\infty} \frac{1}{4} \left(\frac{3}{4}\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda m_0 \rceil + u - 1} - 1}{2} \\
-		&< \frac{\lambda}{8-6\lambda}m_0 = \frac{3}{2}m_0.
+		\sum_{u = 1}^{\infty} p\left(1-p\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda \ell_0 \rceil + u - 1} - 1}{2} &\leq
+		\sum_{u = 1}^{\infty} \frac{1}{4} \left(\frac{3}{4}\right)^{u-1}  \frac{\lambda^{\lceil \log_\lambda \ell_0 \rceil + u - 1} - 1}{2} \\
+		&< \frac{\lambda}{8-6\lambda}\ell_0 = \frac{3}{2}\ell_0.
 		\end{split}
 	\end{equation} 
-	The expected total number of Grover iterations is bounded by $9m_0/2$. For $0 < t \leq 3/4$, it follows that $m_0 \leq \sqrt{N/t}$. Therefore, the expected number of Grover iterations until getting a solution is $\frac{9}{2}\sqrt{N/t}$.
+	The expected total number of iterations is then bounded by $9\ell_0/2$. For $0 < t \leq 3/4$, it follows that $\ell_0 \leq \sqrt{N/t}$. Therefore, the expected number of Grover iterations until getting a solution is $\frac{9}{2}\sqrt{N/t}$.
 	\end{proof}
 	
 	\subsubsection{Grover's algorithm is optimal}
@@ -355,12 +459,12 @@
 	
 	\subsection{Quantum minimum finding}
 
-	Another example of a search problem is to find the element that minimizes a given function, which can be stated as follows.
+	Another example of a search problem where the QAA, in particular the Grover's algorithm, proves useful is finding an element that minimizes a black-box function.
 	\begin{problem}
 		\label{prob:search3}
 		Consider $T = \{1,\dots,N\}$, and let $f:T \to \mathbb{R}$ be a black-box function. Find $i \in T$, such that for all $j \in T$, $f(i) \leq f(j)$.
 	\end{problem}
-	The best classical strategy to solve this problem is to evaluate the function $f$ over its entire domain and observe which is the element with the smallest value. This corresponds to a query complexity of $\Theta(N)$.
+	The best classical strategy to solve this problem is to evaluate $f$ over its entire domain and observe which is the element with the smallest value. This corresponds to a query complexity of $\Theta(N)$.
 
 	The quantum minimum finding, developed by \textcite{durr1999}, is a quantum algorithm that solves this problem, achieving a quadratic speedup compared to the classical solution. The algorithm begins by selecting $j \in T$ uniformly at random. Then, one defines the following boolean function,
 	\begin{equation}
@@ -375,8 +479,8 @@
 		\label{eq:qmf_oracle}
 		O_{F_j} |i\rangle|j\rangle = (-1)^{F_j(i)}|i\rangle|j\rangle,
 	\end{equation}
-	which queries the quantum operator encoding $f$ twice.
-	Making use of this oracle, one employs the quantum search in Algorithm \ref{algo:quantum_search} to find an element $j' \in T$ such that $f(j') < f(j)$. Then, the threshold element $j$ is replaced by $j'$, and the process is repeated until the probability of having selected the minimizer of $f$ is sufficiently large. 
+	which queries the quantum operator encoding $f$ at most twice.
+	Making use of this oracle, one employs the quantum search algorithm \ref{algo:quantum_search} to find an element $j' \in T$ such that $f(j') < f(j)$. Then, the threshold element $j$ is replaced by $j'$, and the process is repeated until the probability of having selected the minimizer of $f$ is sufficiently large. 
 
 	\begin{algorithm}
 		\label{algo:quantum_min_find}
@@ -401,40 +505,46 @@
 	The following Theorem results from this algorithm.
 	\begin{theorem}(\textcite{durr1999})
 		\label{thm:qmf}
-		Let $f:\{1,\dots,N\} \to \mathbb{R}$ be a black-box function, and $\epsilon \in ]0,1]$. It is possible to find an element $i \in \{0,1\}^n$ that minimizes $f$ with probability of at least $1-\epsilon$ using $\mathcal{O}(\sqrt{N}\log(1/\epsilon))$ quantum queries to $f$.
+		Consider $T= \{1,\dots,N\}$, let $f:T \to \mathbb{R}$ be a black-box function, and $\epsilon \in ]0,1]$. It is possible to find an element $i \in T$ that minimizes $f$ with probability of at least $1-\epsilon$ using $\mathcal{O}(\sqrt{N}\log(1/\epsilon))$ quantum queries to $f$.
 	\end{theorem}
 	\begin{proof}
-		For simplicity it is assumed that $f$ is injective. Let $r$ be the rank of element with the $r$-th smallest $f$-value. Define $p(r,t)$ as the probability of selecting the element of rank $r$ during the algorithm's loop from the point when the element of rank $(t+1)$-th is selected. Clearly, $p(r,t) = 0$, when $t<r$. Additionally, it follows that $p(r,r) = 1/r$, because the output of the quantum search is an element with rank smaller than $(r-1)$ selected uniformly at random. The probability for $t>r$ can be obtained by induction. Assume that $p(r,m)=1/r$ holds for all $m \in [r,t-1]$. The probability $p(r,t)$ can be written as
+		For simplicity it is assumed that $f$ is injective. Let $r$ be the rank of the element with the $r$-th smallest $f$-value. Define $p(r,t)$ as the probability of selecting the element of rank $r$ when the algorithm searches among $t$ elements. Clearly, $p(r,t) = 0$, when $t<r$. Additionally, it follows that $p(r,r) = 1/r$, because the output of the quantum search is an element with rank smaller than $r+1$ selected uniformly at random. The probability for $t>r$ can be obtained by induction. Assume that $p(r,m)=1/r$ holds for all $m \in [r,t-1]$. The probability $p(r,t)$ can be written as
 		\begin{equation}
 			p(r,t) = \frac{1}{t} + \sum_{m=r}^{t-1} \frac{1}{t} \cdot p(r,m),
 		\end{equation}
-		where the first term accounts for the probability of picking the element of rank $r$ directly, and the second accounts for the probability of picking one element with rank between $r$ and $t$ first. Making use of the induction assumption, it follows that $p(r,t) = 1/r$, for $t>r$. In particular, the probability of having selected the element of rank $r$ during the whole algorithm is $p(r,N) = 1/r$.
+		where the first term accounts for the probability of picking the element of rank $r$ directly, and the second accounts for the probability of picking one element with rank between $r$ and $t$ first. Making use of the induction assumption, it follows that $p(r,t) = 1/r$, for $t \geq r$. In particular, the probability of having selected the element of rank $r$ during the whole algorithm is $p(r,N) = 1/r$.
 
-		Let $R = \{r_1,r_2,\dots\}$ be the random set containing the elements of ranks $r_i>1$ selected during the algorithm, before reaching the minimum. Let $M_r$ be the random number of Grover iterations performed in the quantum search, when there are $r-1$ solutions. The number of Grover iteration given $R$ is
+		Let $R = \{r_1,r_2,\dots\}$ be the random set containing the elements of ranks $r_i>1$ selected during the algorithm, before reaching the minimum. Let $M_r$ be the random number of QAA iterations performed in the quantum search, when there are good $r-1$ solutions. The number of iterations given $R$ is
 		\begin{equation}
-			M = \sum_{r=2}^N 1_{\{r \in R\}} \cdot M_r,
+			M = \sum_{r=2}^N M_r \cdot 1\{r \in R\} ,
 		\end{equation}
-		where $1_{\{r \in R\}}$ is the indicator function that evaluates to one when $r \in R$, otherwise is zero. For a given $r$, $\mathbb{E}[1_{\{r \in R\}}] = p(r,N)$. Making use of the upper bound on the expected number of Grover iterations, $\mathbb{E}[M_r] \leq \frac{9}{2}\sqrt{N/(r-1)}$, one can bound the expected number of Grover iterations until finding the minimum by
+		where $1\{r \in R\}$ is the indicator function that evaluates to one whenever $r \in R$, otherwise is zero. For a given $r$, $P\{r \in R\} = p(r,N)$. Making use of the upper bound on the expected number of iterations in quantum search,
+		\begin{equation}
+			\mathbb{E}[M_r|r\in R] \leq \frac{9}{2}\sqrt{\frac{N}{r-1}},
+		\end{equation}
+		one can bound the expected number of iterations until finding the minimum as follows
 		\begin{equation}
 			\begin{split}
-				 \sum_{r=2}^N p(r,N) \cdot \frac{9}{2}\sqrt{\frac{N}{r-1}} &= \frac{9}{2}\sqrt{N}\sum_{r=2}^N \frac{1}{r\sqrt{r-1}} \\
+				\mathbb{E}[M] &= \sum_{r=2}^N  \mathbb{E}\left[M_r \cdot 1\{r \in R\}\right] \\
+				&=\sum_{r=2}^N  \mathbb{E}\left[M_r|r\in R\right] \cdot P\{r \in R\} \\
+				&\leq \frac{9}{2}\sqrt{N}\sum_{r=2}^N \frac{1}{r\sqrt{r-1}} \\
 				&= \frac{9}{2}\sqrt{N}\left(\frac{1}{2} + \sum_{r=2}^{N-1} \frac{1}{(r+1)\sqrt{r}} \right) \\
 				&\leq \frac{9}{2}\sqrt{N}\left(\frac{1}{2} + \int_1^{N-1} \frac{1}{r^{3/2}} \text{d}r \right) \\
 				&\leq \frac{45}{4}\sqrt{N}.
 			\end{split}
 		\end{equation}
 
-		Let $M$ represent the number of quantum queries to $f$ until finding the minimum. The expected number of queries coming from Grover iterations is bounded by $45\sqrt{N}/2$. On top of that, the expected number of extra queries used to update the threshold element is bounded by
+		Let $Q$ represent the number of quantum queries to $f$ until finding the minimizer. The expected number of queries coming from QAA iterations is bounded by $2\mathbb{E}[M]$. On top of that, the expected number of extra queries used to update the threshold element is bounded by
 		\begin{equation}
-			\sum_{r=1}^N 2 p(r,N) \leq \log N,
+			\sum_{r=1}^N p(r,N) \leq \log N,
 		\end{equation}
-		leading to an expected total number of $\mathbb{E}[M] \leq 45\sqrt{N}/2 + \log N$.
+		leading to an expected total number  bounded by $\mathbb{E}[Q] \leq 45\sqrt{N}/2 + \log N$.
 
-		Once the minimizer is found by the algorithm, the threshold element is fixed and equal to that minimizer. Thus, the probability of having found the minimum with $k$ queries, is equal to the probability of $M$ being no bigger than $k$, which is
+		Once the minimizer is found by the algorithm, the threshold element is fixed and equal to that minimizer. Thus, the probability of having found the minimum with $k$ queries, is equal to the probability of $Q$ being no bigger than $k$, which is
 		\begin{equation}
-			P\{M \leq k\} = 1 - P\{M > k\} \geq 1 - \frac{E[M]}{k},
+			P\{Q \leq k\} = 1 - P\{Q > k\} \geq 1 - \frac{E[Q]}{k},
 		\end{equation} 
-		where the inequality follows from Markov's inequality. Therefore, the probability of finding the minimum with $k = 45\sqrt{N} + 2\log N$ queries is at least $1/2$. 
+		where we used the Markov's inequality. Therefore, the probability of finding the minimum with $k = 45\sqrt{N} + 2\log N$ queries is at least $1/2$. 
 
 		Define $p$ as the probability that the algorithm returns the minimizer. After repeating the algorithm $c$ times, the probability of getting the minimum at least once is $1-(1-p)^c$. Since $p \geq 1/2$, it follows that for $c \leq \log(1/\epsilon)/\log 2$, the probability of finding the minimum is at least $1-\epsilon$. The total number of queries is in $\mathcal{O}(\sqrt{N}\log(1/\epsilon))$.
 
@@ -451,9 +561,9 @@
 
 	The minimum finding problem is a particular case of this problem for $d = 1$. A classical solution to this problem requires evaluating the function over its entire domain, and observing the $d$ smallest values. This corresponds to a query complexity of $\Theta(N)$.
 
-	It is possible to achieve a quantum speedup compared to that classical complexity, as was shown by \textcite{durr_quantum_2006}. These authors developed an algorithm to solve a more general problem that has Problem~\ref{prob:d_smallest} as a particular case. We will be focused on the adaptation of their algorithm to this particular problem. The algorithm is based on a cycle of quantum searches, similar to the quantum minimum finding explored in the last section. The idea is to keep track of $d$ elements simultaneously, and, in each cycle iteration, the quantum search algorithm seeks an element whose $f$-value is smaller than some of these elements.
+	It is possible to achieve a quantum speedup compared to that classical complexity, as was shown by \textcite{durr_quantum_2006}. These authors developed an algorithm to solve a more general problem, for which the problem~\ref{prob:d_smallest} is a particular case. We will be focused on the adaptation of their algorithm to this particular problem. The algorithm is based on a cycle of quantum searches, similar to the quantum minimum finding explored in the last section. The idea is to keep track of $d$ elements simultaneously, and, in each cycle step, the quantum search algorithm seeks an element whose $f$-value is smaller than some of these elements.
 
-	Let $I \subseteq T$ be a subset containing $d$ different elements, and their $f$-values are already known, i.e., $d$ queries to $f$ were necessarily made. Consider a boolean function that evaluates to one only when the input is not in $I$ and has smaller value than some element in $I$,
+	Let $I \subseteq T$ be a subset containing $d$ different elements, and consider their $f$-values obtained with $d$ queries to $f$. Consider a boolean function that evaluates to one only when the input is not in $I$ and has smaller value than some element in $I$,
 	\begin{equation}
 		F_{I}(j) = \begin{cases}
 			1, \text{ if } j \notin I \text{ and } \exists i \in I, f(j) < f(i) \\
@@ -495,57 +605,57 @@
 	\end{theorem}
 
 	\begin{proof}
-	For simplicity it is assumed that $f$ is injective. Let $I_m \subseteq T$ be the set with $d$ elements after the $m$-th cycle iteration, and $T_m \subseteq T$ be the set with the good elements for $I_m$. The size of $T_m$ is denoted by $t_m$. Before the cycle, one has $I_0$ and $T_0$. Consider $y_0$ as the $\lfloor t_0/2\rfloor$-th smallest element in $T_0$ according to $f$. For any subset $S \subseteq T$ define $\text{low}(S)$ as the number of elements of $S$ with $f$-value no bigger than $y_0$,
+	For simplicity it is assumed that $f$ is injective. Let $I_m \subseteq T$ be the set with $d$ elements after the $m$-th cycle step, and $T_m \subseteq T$ be the set with the good elements for $I_m$. The size of $T_m$ is denoted by $t_m$. Before the cycle, one has $I_0$ and $T_0$. Consider $y_0$ as the $\lfloor t_0/2\rfloor$-th smallest value in $T_0$. For any subset $S \subseteq T$ define $\text{low}(S)$ as the number of elements of $S$ with $f$-value no bigger than $y_0$,
 	\begin{equation}
-		\text{low}(S) := |\{i \in S : f(i) \leq y_0\}|.
+		\text{low}(S) \coloneqq |\{i \in S : f(i) \leq y_0\}|.
 	\end{equation}
 	By definition, it follows that $\text{low}(I_0) < d$ and $\text{low}(T_0) = \lfloor t_0/2 \rfloor$. 
 	
-	Each iteration of the algorithm replaces the largest element in $I_m$ with an element drawn from $T_m$. The selected element can have value smaller than $y_0$. Thus, $\text{low}(T_{m+1}) \leq \text{low}(T_m)$ and $\text{low}(I_{m+1}) \geq \text{low}(J_m)$. Moreover, as long as $\text{low}(I_m) < d$, the sum $\text{low}(I_m) + \text{low}(T_m)$ is constant, equal to the total number of elements with value below $y_0$. Any increment in $\text{low}(I_m)$ implies a corresponding decrement in $\text{low}(T_m)$. Note additionally that
+	Each iteration of the algorithm replaces the largest element in $I_m$ with an element drawn from $T_m$. The selected element may have a value smaller than $y_0$. Thus, $\text{low}(T_{m+1}) \leq \text{low}(T_m)$ and $\text{low}(I_{m+1}) \geq \text{low}(I_m)$. Indeed, any increment in $\text{low}(I_m)$ implies a corresponding decrement in $\text{low}(T_m)$. Note additionally that
 	\begin{itemize}
 		\item[(i)] if $\text{low}(T_m) < t_0/4$, then we have eliminated at least a fraction of $1/4$ of the initial good elements.
 		\item[(ii)] if  $\text{low}(I_m) = d$, then we have eliminated at least a fraction of $1/2$ of the initial good elements (there are no more good elements above $y_0$).
 	\end{itemize}
-	Consider the $(m+1)$-th iteration of the main cycle, and assume that neither condition (i) nor (ii) is satisfied. Let $j'$ the outcome of the quantum search, selected uniformly at random among the good elements. The probability of $f(j') \leq y_0$ is lower bounded by
+	Consider the $(m+1)$-th iteration of the main cycle, and assume that neither condition (i) nor (ii) is satisfied yet. Let $j'$ be the outcome of the quantum search, selected uniformly at random among the good elements. The probability of $f(j') \leq y_0$ is lower bounded by
 	\begin{equation}
 		P\{f(j') \leq y_0\} = \frac{\text{low}(T_m)}{t_m} \geq \frac{t_0/4}{t_0} = \frac{1}{4}.
 	\end{equation}
-	Then, $\text{low}(I_{m+1}) = \text{low}(I_m) + 1$ and $\text{low}(T_{m+1}) = \text{low}(T_m) - 1$ with probability of at least $1/4$. We refer to this event as a successful iteration.
+	Then, $\text{low}(I_{m+1}) = \text{low}(I_m) + 1$ and $\text{low}(T_{m+1}) = \text{low}(T_m) - 1$ with probability of at least $1/4$. We refer to this event as a successful cycle step.
 	
 	The number of successes until either condition (i) or (ii) is satisfied is 
 	\begin{equation}
-		\tau := \min\{d-\text{low}(I_0),\lceil t_0/4 \rceil\} \leq d .
+		\tau \coloneqq \min\{d-\text{low}(I_0), t_0/4 + 1\} \leq d .
 	\end{equation}
-	Let $M$ represent the number of cycle iterations until having $\tau$ successes. From the bound on the success probability in each iteration it follows that $\mathbb{E}[M] \leq 4\tau \leq 4d$. Thus, after an expected number of $\mathcal{O}(d)$ iterations, either condition (i) or (ii) was verified, and so, at least a fraction of $1/4$ of the initial good elements were eliminated. 
+	Let $M$ represent the number of cycle steps until having $\tau$ successes. From the bound on the success probability in each iteration it follows that $\mathbb{E}[M] \leq 4\tau \leq 4d$. Thus, after an expected number of $\mathcal{O}(d)$ iterations, either condition (i) or (ii) was verified, and so, at least a fraction of $1/4$ of the initial good elements were eliminated. 
 
-	This analysis can be repeated considering as the initial step the point where the $\tau$ successes where achieved. In that point, the number of good solutions is at most $3t_0/4$. The expected number of iterations until eliminating $1/4$ of these good solutions is in $\mathcal{O}(d)$ again. This result can be thus used iteratively. 
+	This analysis can be repeated considering as the initial step the point where the $\tau$ successes were achieved. At that point, the number of good solutions is at most $3t_0/4$. The expected number of cycle steps until eliminating $1/4$ of these good solutions is $\mathcal{O}(d)$ again. This result can be thus used iteratively. 
 
-	Consider the final regime for which $t_m \leq d$. Let $m^*$ be the number of the last iteration before reaching the final regime. We are interested in the number of Grover iterations until reaching the final regime, i.e., for $m \leq m^*$ and $t_m > d$. Consider the last set of $M$ iterations used to eliminate the last $1/4$ of good solutions. Let $X_m$ represent the number of Grover iterations performed in the $m$-th cycle iteration, with $m^*-M+1 \leq m \leq m^* $. The expected total number of Grover iterations is given by
+	Consider the final regime as defined by $t_m \leq d$. Let $m^*$ be the number of the last step before reaching the final regime. We are interested in the number of QAA iterations until reaching the final regime, i.e., for $m \leq m^*$ and $t_m > d$. Consider the last set of $M$ steps used to eliminate the last $1/4$ of good solutions. Let $Q_m$ represent the number of QAA iterations performed in the $m$-th cycle step, with $m^*-M+1 \leq m \leq m^* $. The expected number of iterations is given by
 	\begin{equation}
 		\begin{split}
-			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*} X_m\right] &= \mathbb{E}\left[\sum_{m=1}^\infty X_{m^*-M+m} 1\{M \geq m\}\right] \\
-			&= \sum_{m=1}^\infty  \mathbb{E}\left[ X_{m^*-M+m} 1\{M \geq m\}\right],
+			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*} Q_m\right] &= \mathbb{E}\left[\sum_{m=1}^\infty Q_{m^*-M+m} 1\{M \geq m\}\right] \\
+			&= \sum_{m=1}^\infty  \mathbb{E}\left[ Q_{m^*-M+m} 1\{M \geq m\}\right],
 		\end{split}
 	\end{equation}
-	where the last equality follows from Levi's monotone convergence theorem, which is valid since $X_m \geq 0$ for all $m$. The expected number of Grover iterations in the $m$-th loop is bounded by $\frac{9}{2}\sqrt{N/t_{m-1}}$ according to the quantum search algorithm. Employing this result in the expression above leads to
+	where the last equality follows from Levi's monotone convergence theorem, which is valid since $Q_m \geq 0$ for all $m$. The expected number of iterations in the $m$-th loop is bounded by $\frac{9}{2}\sqrt{N/t_{m-1}}$ according to the quantum search algorithm. Employing this result in the expression above leads to
 	\begin{equation}
 		\begin{split}
-			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*}  X_m\right] &= \sum_{m=1}^\infty \mathbb{E}\left[ {m^*-M+m} | M \geq m\right]P\{M \geq m\} \\
+			\mathbb{E}\left[\sum_{m=m^*-M+1}^{m^*}  Q_m\right] &= \sum_{m=1}^\infty \mathbb{E}\left[ Q_{m^*-M+m} | M \geq m\right]P\{M \geq m\} \\
 			&\leq \frac{9}{2}\sqrt{\frac{N}{d}}\sum_{m=1}^\infty P\{M \geq m\} \\
 			&= \frac{9}{2}\sqrt{\frac{N}{d}}\mathbb{E}\left[M\right] \leq 18\sqrt{dN}.\\
 		\end{split}
 	\end{equation}
-	Repeating the analysis, it follows the expected number of Grover iterations used to eliminate the penultimate fraction of good solutions is bounded by $18\sqrt{3Nd/4}$. Keeping this sequence, it follows that the expected total number of Grover iterations before reaching the final regime is bounded by
+	Repeating the analysis, it follows that the expected number of QAA iterations used to eliminate the penultimate fraction of good solutions is bounded by $18\sqrt{3Nd/4}$. And we can repeat this until the initial configuration, before the first set of good elements were eliminated. By doing so, we derive the following expression for total number of QAA iterations before reaching the final regime,
 	\begin{equation}
-		\sum_{i=1}^\infty 18 \sqrt{dN\left(\frac{3}{4}\right)^{i-1}} \leq 18 \sqrt{dN} \sum_{i=1}^\infty \left(\frac{\sqrt{3}}{2}\right)^{i-1} \leq 140 \sqrt{dN}.
+		\sum_{i=1}^\infty 18 \sqrt{dN\left(\frac{3}{4}\right)^{i-1}} \leq  140 \sqrt{dN}.
 	\end{equation}
-	In the final regime, the worst case scenario is when $d$ cycle iterations are needed until $t_m=0$. Therefore, the expected number of Grover iterations in the final regime is bounded by
+	In the final regime, the worst case scenario is when $d$ cycle steps are needed until $t_m=0$. Therefore, the expected number of iterations in the final regime is bounded by
 	\begin{equation}
 		\frac{9}{2}\sum_{i=1}^{d}\sqrt{\frac{N}{i}} \leq \frac{9}{2} \sqrt{N}\left(1 + \int_1^d x^{-1/2} \text{d}x\right) \leq 9\sqrt{dN}. 
 	\end{equation}
-	Finally, the expected total number of Grover iterations is upper bounded by $149\sqrt{dN}$. Since there is one query to $f$ per Grover iteration, the expected total number of queries is bounded by $149\sqrt{dN} + d$, where the queries made in step 2 were included. 
+	Finally, the expected total number of QAA iterations is upper bounded by $149\sqrt{dN}$. Since there is one query to $f$ per iteration, the expected total number of queries is bounded by $149\sqrt{dN} + d$, where the queries made in the second step of the algorithm were included. 
 
-	Using Markov's inequality, the probability for the number of queries needed to find the $d$ smallest values be no bigger than $k=2\cdot(149\sqrt{dN}+d)$ is at least $1/2$. Once the set $I_m$ has the $d$ smallest values, the following sets will have they also. Thus, the probability of finding the $d$ smallest values with $k$ queries is at least $1/2$. This number is in $\mathcal{O}(\sqrt{dN})$. Repeating the algorithm $\mathcal{O}(\log(1/\epsilon))$ times, the probability of finding the $d$ smallest values at least once it greater than $1-\epsilon$. Indeed, instead of reinitializing the algorithm after $k$ queries, losing the information acquired in those queries, we could run the algorithm once using $\mathcal{O}(k\log(1/\epsilon))$ queries.
+	Using Markov's inequality, the probability that the number of queries needed to find the $d$ smallest values is no bigger than $k=2\cdot(149\sqrt{dN}+d)$ is at least $1/2$. Once the set $I_m$ has the $d$ smallest values, the following sets will also contain them. Thus, the probability of finding the $d$ smallest values with $k$ queries is at least $1/2$. This number is in $\mathcal{O}(\sqrt{dN})$. Repeating the algorithm $\mathcal{O}(\log(1/\epsilon))$ times, the probability of finding the $d$ smallest values at least once is greater than $1-\epsilon$. Indeed, instead of reinitializing the algorithm after $k$ queries, losing the information acquired in those queries, we could run the algorithm once using $\mathcal{O}(k\log(1/\epsilon))$ queries.
 	\end{proof}
 
 	Notice that the result stated in Theorem \ref{thm:d_smallest} reduces to that of Theorem \ref{thm:qmf} when $d=1$. On the other hand, when $d=N$, the quantum algorithm provides no advantage compared to the classical approach. This particular case can be seen as the task of learning all function values. Given that $f$ is a black-box, the only way to achieve that is by evaluating $f$ over its entire domain. There is no quantum search to do, no room for quantum advantage.
@@ -573,10 +683,354 @@
 	\label{fig:d_smallest}
 	\end{figure}
 
-	\subsection{Quantum amplitude amplification}
-	\label{sec:QAAmp}
+	\subsection{Quantum amplitude estimation}
+	\label{sec:QAEst}
 
-	\subsection{Quantum Search using QSVT}
+	Besides its importance for search problems, the amplitude amplification can also be used to estimate the amplitude of a given quantum state in some state superposition. This problem can be formulated as follows.
+
+	\begin{problem}[Amplitude estimation]
+		Consider an algorithm encoded by the unitary $U$ that prepares the $n$-qubit state $U|0^n\rangle = |\psi\rangle$, such that
+		\begin{equation}
+		|\psi\rangle = a|\text{good}\rangle +  \sqrt{1-a^2}|\text{bad}\rangle,
+		\end{equation}
+		where $|\text{good}\rangle$ and $|\text{bad}\rangle$ are two orthogonal and normalized $n$-qubit states, and $0 < a < 1$. Given $\epsilon > 0$, estimate $a$ up to additive error $\epsilon$.
+	\end{problem}
+
+	Consider the Bernoulli trial that consists of measuring the state $|\psi\rangle$, and let the success be defined by collapse into the subspace orthogonal to the bad state, so that the success probability is $p=a^2$. The problem is equivalent to estimate $p$ up to additive error in $\mathcal{O}(\epsilon)$.
+
+	Classically, we can estimate the success probability of a Bernoulli experiment using a Monte Carlo method. We repeat the random experiment $T$ times, defining $X$ as the random variable that represents the number of successes. As is known, the ratio $X/T$ is an unbiased estimator of $p$. We can bound the probability that this estimator deviate from $p$ by more than $\epsilon$ by making use of Chebyshev's inequality,
+	\begin{equation}
+		P\left\{\left| X/T - p\right| \geq \epsilon\right\} \leq \frac{p(1-p)}{T\epsilon^2}.
+	\end{equation}
+	It follows that if we choose a number of trials defined as follows,
+	\begin{equation}
+		T \coloneqq \text{ the smallest integer larger than } \frac{3p(1-p)}{\epsilon^2},
+	\end{equation}
+	there is a probability of at least $2/3$ that the estimate is within error $\epsilon$. Additionally, we can set $c$ as
+	\begin{equation}
+		c \coloneqq \text{ the smallest integer larger than } \log_3(1/\delta),
+	\end{equation}
+	such that among $c$ estimates built with $T$ trials, there is at least one within the desired error with a probability of at least $1-\delta$. The total number of trials required was $cT$ which is in $\mathcal{O}(1/\epsilon^2 \log(1/\delta))$. 
+
+	In the quantum setting, every time the state $|\psi\rangle$ is measure, it gets destroyed. To perform another trial we need to prepare the state again by applying the unitary $U$. Therefore, instead of counting the number of trials as a measure of complexity, we will count the number of queries to $U$. 
+
+	There are some quantum algorithms that solve the amplitude estimation problem with a query complexity that is quadratically better than the classical trial complexity, in terms of the scaling with $\epsilon$. The QAA routine plays an important role in all these algorithms.
+
+	In this work, we are going to present the quantum amplitude estimation algorithm developed by \textcite{qae_AR}. This algorithm is particularly interesting because it does not use the quantum fourier transform as the older algorithms do, although it has the same complexity. Moreover, it was the first QFT-free algorithm with a rigorous proof of correctness.
+
+	To make use of QAA we demand access to an oracle $O$ that marks the good state, as defined in eq.~(\ref{eq:qaa_oracle}). 
+
+	Instead of working directly on the state $|\psi\rangle$, we define a new $(n+1)$-qubit state, $|\psi^\prime\rangle$. This new state is prepared with the unitary $U$ acting on the first $n$ qubits, and a rotation about the $Y$ axis by an angle of $\phi = \arccos(1/1001)$ acting on the last qubit,
+	\begin{equation}
+		|\psi^\prime\rangle := U \otimes R_Y(\phi) |0^n\rangle |0\rangle = \frac{a}{1001}|\text{good}\rangle|0\rangle + \sqrt{1-\left(\frac{a}{1001}\right)^2}|\!\perp\rangle,
+	\end{equation}
+	where $|\!\perp\rangle$ is a normalized $(n+1)$-qubit state orthogonal to $|\text{good}\rangle|0\rangle$. As usual, we rewrite this state as
+	\begin{equation}
+		\label{eq:psi_prime}
+		|\psi^\prime\rangle = \sin \theta |\text{good}\rangle|0\rangle + \cos \theta |\!\perp\rangle,
+	\end{equation}
+	where we defined $\theta \coloneqq \arcsin(a/1001)$. The reason for this transformation lies on the guarantee that $\theta \leq 0.001$, which will be important when bounding the probability of failure of the algorithm.
+
+	The amplitude amplification will be employed on this new state $|\psi^\prime\rangle$. Therefore, we need an oracle $O^\prime$ that marks the good state conditioned on the last qubit being in the zero-state, i.e.,
+	\begin{equation}
+		O^\prime|\text{state}\rangle |i\rangle |b\rangle = 
+		\begin{cases}
+			|\text{good}\rangle|0\rangle |b \oplus 1\rangle, \text{ if  state = good and } i=0,\\
+			 |\text{state}\rangle |i\rangle |b\rangle, \text{ otherwise}.
+		\end{cases}
+	\end{equation}
+	This new oracle can be implemented with two queries to the oracle $O$, as shown in the following circuit.
+	
+	\begin{figure}[!htbp]
+		\centering
+		\scalebox{1}{
+		\begin{quantikz}[row sep={1cm,between origins}, column sep=0.5cm]
+			\lstick{$\ket{0_a}$} & & \gate[wires = 2]{O}& \ctrl{2} & \ctrl{2} & \ctrl{2}  &  \gate[wires = 2]{O} & \\
+			\lstick[wires = 2]{$(n+1)$-qubit \\ state} & \qwbundle{n} &  &  &  & &  &   \qw \\ 
+			\lstick{} & & & \targ{} & \ctrl{1} & \targ{} &  &   \\
+			\lstick{$\ket{b}$} & & &  & \targ{} &  &  &   \\
+		\end{quantikz}}
+		\caption{Circuit representation of the modified oracle $O^\prime$. The original oracle $O$ is applied twice, and there is an ancilla qubit, denoted by the subscript $a$, that starts and ends in the zero-state.}
+		\label{fig:qae_modified oracle}
+	\end{figure}
+	
+	With this new oracle, we can reproduce the first reflection of QAA, $R_o^\prime$, acting on $|\psi^\prime\rangle$, using a circuit identical to that in Fig.~\ref{fig:qaa_reflector_1}. The second reflection, $R_\psi^\prime$, can also be applied given the access to the unitary that prepares the new state,
+	\begin{equation}
+		R_\psi^\prime = U \otimes R_Y(\phi)\left(2|0^{n+1}\rangle \langle 0^{n+1}| - I_{n+1}\right)U^\dagger \otimes R_Y(\phi)^\dagger.
+	\end{equation}
+	The action of the rotation $Q = R_\psi^\prime R_o^\prime$ on the new state is the typical one from QAA,
+	\begin{equation}
+		\label{eq:Q_in_qae}
+		Q^m|\psi^\prime\rangle = \sin\left((2m + 1)\theta\right)|\text{good}\rangle|0\rangle + \cos\left((2m + 1)\theta\right)|\!\perp\rangle.
+	\end{equation}
+	Consider a good measurement as a measurement that collapses on the subspace orthogonal to $|\!\!\!\perp\rangle$. After $m$ measurements the probability of a good measurement is $p_m \coloneqq \sin^2\left((2m+1)\theta\right)$.
+	
+	Note that, after successive rotations, the success probability changes at a constant rate that depends on $\theta$. The algorithm uses this fact to keep pruning the range of values that $\theta$ could assume but are incompatible with the estimated probability of success after a given number of rotations, similar to a binary search. 
+
+	In more detail, suppose that the value of $\theta$ has already been narrowed down to the range $[\theta_\text{min},\theta_\text{max}]$, at some stage of the algorithm. The objective is to shrink this interval, either by increasing $\theta_\text{min}$ or by decreasing $\theta_\text{max}$. To decide in which direction we should shorten the interval, we evaluate whether $\theta$ is closer to $\theta_\text{min}$ or to $\theta_\text{max}$. We can do this by choosing a number of rotations $m$ that strictly differs the resulting success probability of the two cases. For example, taking the success probability close to zero for  values of $\theta$ around $\theta_\text{min}$, and close to one for values around $\theta_\text{max}$. This procedure is schematized in Fig.~\ref{fig:circular_race}.
+	
+	After a given number of measurements, if the ratio of good measurements is small, then there is a high probability that $\theta$ is close to $\theta_\text{min}$. Conversely, if that ratio is high, it indicates that $\theta$ is close to $\theta_\text{max}$. 
+
+	An integer $m$ that induces this distinction is such that $(2m+1)\theta_\text{min} \approx k\pi$ and $(2m+1)\theta_\text{max} \approx k\pi + \pi/2$, with $k$ being a positive integer. These approximations can be rewritten as follows,
+	\begin{equation}
+		k \approx \frac{\theta_\text{min}}{2\Delta \theta} \text{ and } (2m + 1) \approx \frac{k\pi}{\theta_\text{min}},
+	\end{equation}
+	where $\Delta\theta = \theta_\text{max}-\theta_\text{min}$. Of course, $k$ would be the closest positive integer to that approximated value, which is only consistent if $\theta_\text{max}/\theta_\text{min} \leq 2$. This condition is ensured with an initial preprocessing step in the algorithm.
+	
+
+	\begin{figure}[!htbp]
+		\centering
+		\begin{tikzpicture}[
+			line cap=round,
+			axis/.style={->,black},
+			circ/.style={thick, black},
+			blueray/.style={wedgeblue, thick},
+			redray/.style={wedgered, thick},
+			lbl/.style={font=\Large}
+		]
+		
+		\def\R{2.0}   % circle radius
+		\def\A{2.3}   % axis half-length
+		
+		%=====================================================================
+		% PANEL a)
+		%=====================================================================
+		\begin{scope}
+			% blue wedge  [theta'_min = 58, theta_max = 76]
+			\fill[wedgeblue, opacity=0.28] (0,0) -- (45:\R) arc (45:60:\R) -- cycle;
+			% red wedge   [theta_min = 7, theta'_max = 24]
+			\fill[wedgered, opacity=0.22] (0,0) -- (28:\R) arc (28:35:\R) -- cycle;
+		
+			% axes + circle
+			\draw[axis] (-\A,0) -- (\A,0);
+			\draw[axis] (0,-\A) -- (0,\A);
+			\draw[circ] (0,0) circle (\R);
+		
+			% boundary rays (solid = unprimed, dashed = primed)
+			\draw[blueray, very thick]        (0,0) -- (60:\R); % theta_max
+			\draw[blueray,dashed] (0,0) -- (45:\R); % theta'_min
+			\draw[redray,dashed]  (0,0) -- (35:\R); % theta'_max
+			\draw[redray, very thick]         (0,0) -- (28:\R);  % theta_min
+		
+			% labels
+			\node[wedgeblue,lbl] at (62:2.4) {$\theta_{\max}$};
+			%\node[wedgeblue,lbl] at (60:2.85) {$\theta'_{\min}$};
+			%\node[wedgered,lbl]  at (27:2.78) {$\theta'_{\max}$};
+			\node[wedgered,lbl]  at (23:2.5)  {$\theta_{\min}$};
+
+			\node at (90:2.7) {$|\text{good}\rangle|0\rangle$};
+			\node at (0:2.7) {$|\!\perp\rangle$};
+		
+			\node at (0,-3.4) {a)};
+		\end{scope}
+		
+		%=====================================================================
+		% Q^m arrow
+		%=====================================================================
+
+		\draw[-{Stealth[length=3mm]}]
+				(3.75,-0.6) to[bend right=40] (5.75,-0.6);
+
+		\node[lbl] at (4.85,-1.5) {$Q^{m}$};
+		
+		%=====================================================================
+		% PANEL b)  (shifted right)
+		%=====================================================================
+		\begin{scope}[xshift=9cm]
+			% red wedge near -x axis  [r theta'_max = 197, r theta_min = 178]
+			\fill[wedgered, opacity=0.22] (0,0) -- (172:\R) arc (172:202:\R) -- cycle;
+			% blue wedge in Q4  [r theta'_min = 262, r theta_max = 282]
+			\fill[wedgeblue, opacity=0.28] (0,0) -- (235:\R) arc (235:300:\R) -- cycle;
+		
+			% axes + circle
+			\draw[axis] (-\A,0) -- (\A,0);
+			\draw[axis] (0,-\A) -- (0,\A);
+			\draw[circ] (0,0) circle (\R);
+		
+			% boundary rays
+			\draw[redray, very thick]         (0,0) -- (172:\R); % r theta_min
+			\draw[redray,dashed]  (0,0) -- (202:\R); % r theta'_max
+			\draw[blueray,dashed] (0,0) -- (235:\R); % r theta'_min
+			\draw[blueray, very thick]        (0,0) -- (300:\R); % r theta_max
+		
+			% labels
+			\node[wedgered,lbl]  at (170:3.5) {$(2m+1)\theta_{\min}$};
+			%\node[wedgered,lbl]  at (198:2.95) {$r\theta'_{\max}$};
+			%\node[wedgeblue,lbl] at (258:2.95) {$r\theta'_{\min}$};
+			\node[wedgeblue,lbl] at (312:3) {$(2m+1)\theta_{\max}$};
+
+			
+			\node at (90:2.7) {$|\text{good}\rangle|0\rangle$};
+			\node at (0:2.7) {$|\!\perp\rangle$};
+		
+			\node at (0,-3.4) {b)};
+		\end{scope}
+		
+		\end{tikzpicture}
+		\caption{Distinguishing the endpoints of the interval $[\theta_\text{min},\theta_\text{max}]$.
+			The plane is the two-dimensional subspace $\mathrm{span}\,\mathcal{B}$, with
+			$\mathcal{B}=\{|\!\perp\rangle,\ |\text{good}\rangle|0\rangle\}$ along the horizontal
+			and vertical axes, respectively. a) Solid rays are the state $|\psi'\rangle$ at
+			$\theta=\theta_\text{max}$ (blue) and $\theta=\theta_\text{min}$ (red); the shaded sectors
+			collect the states for $\theta$ near each endpoint. b) After $m$
+			rotations $Q$, states with $\theta\approx\theta_\text{max}$ have a
+			good component of magnitude close to $1$, and those with $\theta\approx\theta_\text{min}$
+			close to $0$. A measurement therefore returns the good outcome with high probability for
+			$\theta\approx\theta_\text{max}$ and low probability for $\theta\approx\theta_\text{min}$,
+			separating the two endpoints.}
+		\label{fig:circular_race}
+	\end{figure}
+
+	We will formalize the description of this procedure with the following Lemma, which we will invoke later when analyzing the whole algorithm. 
+
+	\begin{lemma}
+		\label{lemma:rotation_lemma}
+		Let $\theta_\text{min}, \theta_\text{max}$ be such that $0<\theta_\text{min}\leq \theta \leq \theta_\text{max} \leq 0.002$ and $\theta_\text{max} = (1+\gamma)\theta_\text{min}$ for some $\gamma \leq 0.7$. It is possible to choose $m \in \mathcal{O}(\theta^{-1} \gamma^{-1})$ such that the following is true: Consider performing a number of $M = 250\log(1/\delta)$ measurements on $Q^m|\psi^\prime\rangle$.
+		\begin{enumerate}
+			\item If there are at least $12\%$ of good measurements, then set $\theta_\text{min}$ to $\theta_\text{max}/(1+0.9\gamma)$,
+			\item otherwise, set $\theta_\text{max}$ to $(1+0.9\gamma)\theta_\text{min}$.
+		\end{enumerate}
+		The resulting interval $[\theta_\text{min},\theta_\text{max}]$ contains $\theta$ with a probability of at least $1-\delta$. 
+	\end{lemma}
+
+	\begin{proof}
+		The integer $m$ is chosen as follows.
+		\begin{align}
+				k &\coloneqq \text{ the closest integer to } \frac{\theta_\text{min}}{2\Delta \theta}, \\
+				(2m+1) &\coloneqq \text{ the closest odd integer to } \frac{k\pi}{\theta_\text{min}}.
+		\end{align}
+		These definition are accompanied by the following bounds.
+		\begin{align}
+			& \left| k - \frac{\theta_\text{min}}{2\Delta \theta}\right| \leq \frac{1}{2}, \\
+			& \left| (2m+1) - \frac{k\pi}{\theta_\text{min}} \right| \leq 1.
+		\end{align}
+		We use them to bound the errors in $(2m+1)\theta_\text{min}$ and $(2m+1)\theta_\text{max}$, as follows.
+		\begin{equation}
+			\left|(2m+1)\theta_\text{min}-k\pi\right| \leq \theta_\text{min} \leq 0.002,
+		\end{equation}
+		and
+		\begin{align}
+			\left|(2m+1)\theta_\text{max}-\left(k\pi + \frac{\pi}{2}\right)\right| &\leq \left|k\pi \frac{\theta_\text{max}}{\theta_\text{min}}-\left(k\pi + \frac{\pi}{2}\right)\right| + \theta_{\text{max}} \\
+			& =  \left|k\pi (1+\gamma)-\left(k\pi + \frac{\pi}{2}\right)\right| + \theta_{\text{max}} \\
+			& \leq \frac{\gamma \pi}{2} + 0.002 \leq 1.102.
+		\end{align}
+		These error bounds will be used to bound the probability of failure in the procedure. The procedure fails when $\theta$ lies in the part of the interval that is pruned. There are two possibilities for that: 
+		\begin{enumerate}
+			\item either $\theta_\text{min}  \leq \theta \leq  \theta_\text{max}/(1+0.9\gamma)$, but we obtained at least $12\%$ of good measurements,
+			\item or, $(1+0.9\gamma)\theta_\text{min} \leq \theta \leq  \theta_\text{max}$, but we obtained less than $12\%$ of good measurements. 
+		\end{enumerate}
+		 
+
+		Consider first case. Bounds on the probability of a good measurement follow from bounds on the angle $(2m+1)\theta$, which can be derived as follows.
+		\begin{equation}
+			(2m+1)\theta \geq (2m+1)\theta_\text{min} \geq k\pi - 0.002,
+		\end{equation}
+		and
+		\begin{align}
+			(2m+1)\theta &\leq (2m+1)\frac{\theta_\text{max}}{(1+0.9\gamma)}\\
+			&= (2m+1)\left(\theta_\text{max} - 0.9\gamma \theta_\text{min}  \cdot \frac{1+\gamma}{1+0.9\gamma}\right),
+		\end{align}
+		for $\gamma \geq 0$, the function $\frac{1+\gamma}{1+0.9\gamma}$ is strictly increasing. We proceed with an upper bound by replacing that function with its value at $\gamma = 0$, 
+		\begin{align}
+			(2m+1)\theta &\leq (2m+1)\left(\theta_\text{max} - 0.9\gamma \theta_\text{min} \right)\\
+			&= 0.1 \cdot (2m+1)\theta_\text{max} + 0.9 \cdot (2m+1)\theta_\text{min}\\
+			&\leq 0.1 \cdot \left(k\pi + \frac{\pi}{2} + 1.102\right) + 0.9\left(k\pi + 0.002\right)\\
+			&\leq k\pi + 0.27,
+		\end{align}
+		where we used $\Delta \theta = \gamma \theta_{\text{min}}$. Hence, we have $0.002 \leq (2m+1)\theta -k\pi \leq 0.27$. For the probability of a good measurement it follows that $\sin^2\left((2m+1)\theta\right) \leq 0.075$. 
+
+		Now, let $X$ be the random variable representing the number of good measurements in $M$ trials. The interval where $\theta$ lies is pruned if $X/M$ is at least $12\%$. The probability of this happening is bounded according to a Hoeffding's inequality,
+		\begin{align}
+			\text{P}\left(X/M \geq 0.12\right) &\leq \exp\left(-2 \cdot \left(0.12 - \sin^2\left((2m+1)\theta\right)\right)^2 \cdot M \right) \\
+			& \leq \exp(-\log(1/\delta)) = \delta.
+		\end{align}
+		Thus the failure probability is less than $\delta$ in this case. We move on to the second possibility. 
+		
+		Similarly, we begin by deriving bounds for the angle after $m$ rotations.
+		\begin{equation}
+			(2m+1)\theta \leq (2m+1)\theta_\text{max} \leq k\pi +\frac{\pi}{2} + 1.102 \leq k\pi + 2.68,
+		\end{equation}
+		and
+		\begin{align}
+			(2m+1)\theta &\geq (2m+1)(1+0.9\gamma)\theta_\text{min} \\
+			&= 0.9\cdot (2m+1)\theta_\text{max} + 0.1 \cdot (2m+1) \theta_\text{min} \\
+			&\leq 0.9 \cdot \left(k\pi + \frac{\pi}{2} - 1.102\right) + 0.1 \cdot \left(k\pi - 0.002\right)\\
+			&\leq k\pi + 0.42.
+		\end{align}
+		Thus, we have $0.42 \leq (2m+1)\theta -k\pi \leq 2.68$, following that $\sin^2\left((2m+1)\theta\right) \geq 0.165$.
+
+		This time, the interval where $\theta$ lies is pruned if $X/M$ is less than $12\%$, which has a probability bounded by
+		\begin{align}
+			\text{P}\left(X/M > 0.12\right) &< \exp\left(-2 \cdot \left(0.12 - \sin^2\left((2m+1)\theta\right)\right)^2 \cdot M \right) \\
+			&\leq \exp(-\log(1/\delta)) = \delta.
+		\end{align}
+		In this case, the failure probability is also less than $\delta$. 
+
+		Since the two events are mutually exclusive, the total failure probability is less than $\delta$. The value of $m$ chosen was such that
+		\begin{equation}
+			m = \mathcal{O}\left(\frac{k}{\theta_\text{min}}\right) = \mathcal{O}\left(\frac{1}{\gamma \theta_\text{min}}\right) = \mathcal{O}\left(\frac{1}{\gamma\theta}\right).
+		\end{equation}
+	\end{proof}
+
+	Notice that, the interval resulting from the procedure described in the Lemma verifies $\theta_\text{max}/\theta_\text{min} = (1 + 0.9\gamma)$. This means that the procedure reduces the term $\gamma$ in the ratio between the endpoints of the interval, exactly by a factor of 0.9, which indicates the interval was narrowed as expected. 
+
+	The algorithm works by repeating this process, successively shrinking the interval, until its length at most $\epsilon$, while keeping a high probability that $\theta$ lies in that interval. Then, one takes the middle point of the interval as an estimator for $\theta$, i.e., $\hat{\theta} = (\theta_\text{max} + \theta_\text{min})/2$. This differs from $\theta$ by at most $\epsilon$ if $\theta$ is in the interval, therefore, with high probability.
+
+	The following result follows from that algorithm, which is described below.
+
+	\begin{theorem}[Amplitude estimation \cite{qae_AR}]
+		Given $\epsilon,\delta > 0$ as well as access to the $n$-qubit unitary $U$ acting as
+		\begin{equation*}
+			U|0^n\rangle = a|\text{good}\rangle + \sqrt{1-a^2}|\text{bad}\rangle,
+		\end{equation*}
+		where $|\text{good}\rangle$ and $|\text{bad}\rangle$ are two orthogonal and normalized $n$-qubit states, and $0 < a < 1$, it is possible to produce an estimate $\hat{a}$ satisfying
+		\begin{equation*}
+			|a-\hat{a}| \leq \epsilon
+		\end{equation*}
+		with probability of at least $1-\delta$, using $\mathcal{O}\left(\frac{1}{\epsilon}\log(\frac{1}{\delta})\right)$ applications of $U$ and $U^\dagger$.
+	\end{theorem}
+
+	\begin{proof}
+	The algorithm is as follows.
+
+\begin{mdframed}[frametitle={Algorithm: Amplitude estimation}]
+		\begin{algorithmic}
+			\STATE \textbf{Inputs:} $\epsilon,\delta > 0$, access to $U$ and $U^\dagger$, and access to an oracle $O$ that marks good state. 
+			\STATE \textbf{Output:} An estimate of $a$ up to error $\epsilon$.
+
+			Consider the $(n+1)$-qubit state $|\psi'\rangle$ prepared by $U \otimes R_Y(\phi)|0^{n}\rangle|0\rangle$, where $\phi \coloneqq \arccos(1/1001)$. 
+			Define $\theta \coloneqq \arcsin(a/1001)$ such that $|\psi'\rangle$ is written as in eq.~(\ref{eq:psi_prime}). Build the new oracle $O^\prime$ from $O$ as represented in Fig.~\ref{fig:qae_modified oracle}. Let $Q$ be the rotation operator of amplitude amplification acting as expressed in eq.~(\ref{eq:Q_in_qae}). 
+
+			Define $\epsilon^\prime = \epsilon/1001$. Let $k_T$ be the maximum iteration index in the cycle of the first step, defined as 
+			\begin{equation}
+				k_T \coloneqq \bigg \lfloor \frac{\log(0.9/2\epsilon^\prime)}{\log 1.05} \bigg \rfloor
+			\end{equation}
+			\begin{enumerate}
+				\item (Preprocessing step) For $k \coloneqq 0,1,2,\dots,k_T$:
+				\begin{enumerate}
+					\item[(a)] Let $(2m_k+1)$ be largest odd integer less than or equal to $1.05^k$.
+					\item[(b)] Prepare $Q^{m_k}|\psi^\prime\rangle$ and measure. Repeat this at least $5000 \cdot \log(5/\delta)$ times.
+					\item[(c)] If there are at least $95\%$ of good measurements, exit the loop on $k_\text{end} \coloneqq k$.  
+				\end{enumerate}
+				\item If $k = k_T$, then return $\hat{a} \coloneqq 1001 \cdot \sin \epsilon^\prime $.
+				\item Initialize $\theta_\text{min} \coloneqq 0.9 \cdot 1.05^{k_\text{end}}$ and $ \coloneqq 1.65 \cdot \theta_\text{min}$.
+				\item Redefine $\epsilon^\prime = 1/1001 \cdot \epsilon/\theta_\text{max}$. 
+				\item (Shortening step) For $t \coloneqq 0,1,2,\dots$:
+				\begin{enumerate}
+					\item[(a)] Use Lemma~\ref{lemma:rotation_lemma} to choose $m_t$.
+					\item[(b)] Prepare $Q^{m_t}|\psi^\prime\rangle$ and measure. Repeat this at least $250 \cdot \log(5/\delta_t)$ times, where $\delta_t \coloneqq 0.9^{-t} \cdot (\delta \epsilon^\prime/65)$.
+					\item[(c)] Let $\gamma_t \coloneqq \theta_\text{max}/\theta_\text{min} - 1$. If there are at least $12\%$ of good measurements, set $\theta_\text{min} = \theta_\text{max}/(1+0.9\gamma_t)$. Otherwise, set $\theta_\text{max} = (1+0.9\gamma_t)\theta_\text{min}$. 
+					\item[(d)] If $\theta_\text{max} \leq (1+2\epsilon^\prime) \theta_\text{max}$, then exit the loop. 
+				\end{enumerate}
+				\item Return $\hat{a} \coloneqq 1001 \cdot \sin \hat{\theta}$ as an estimate for $a$, where $\hat{\theta} \coloneqq \left(\theta_\text{max}+\theta_\text{min}\right)/2$.
+			\end{enumerate}
+		\end{algorithmic}
+	\end{mdframed}
+
+	
+
+	\end{proof}
+
 
 	\section{Quantum Fourier Transform}
 	\subsection{Quantum Fourier Transform}

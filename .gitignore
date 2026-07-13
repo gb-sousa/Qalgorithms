@@ -3,6 +3,7 @@
 ## Core latex/pdflatex auxiliary files:
 *.aux
 *.bbl
+*.bbl-*
 *.lof
 *.log
 *.blg
@@ -18,6 +19,7 @@
 *.synctex.gz
 *bcf
 *run.xml
+
 
 ## extre undesired file
 draftNotes.bib
