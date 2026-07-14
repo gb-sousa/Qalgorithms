@@ -731,7 +731,14 @@
 	\end{equation}
 	where we defined $\theta \coloneqq \arcsin(a/1001)$. The reason for this transformation lies on the guarantee that $\theta \leq 0.001$, which will be important when bounding the probability of failure of the algorithm.
 
-	The amplitude amplification will be employed on this new state $|\psi^\prime\rangle$. Therefore, we need an oracle $O^\prime$ that marks the good state conditioned on the last qubit being in the zero-state, i.e.,
+	Note that an estimate $\hat{\theta}$ for $\theta$ translates into an estimate $\hat{a} \coloneqq 1001 \cdot \sin \hat{\theta}$ for $a$. If the estimate for $\theta$ has error bounded by $\epsilon^\prime$, the error on $a$ propagates as follows,
+	\begin{equation}
+		|\hat{\theta} - \theta| \leq \epsilon^\prime \Rightarrow 1001 \cdot |\sin \hat{\theta} - \sin\theta| \leq 1001 \cdot \left(\sin \epsilon^\prime \cos \theta + 2\sin \theta \sin^2(\epsilon^\prime/2)\right) \leq 1001 \cdot \epsilon^\prime. 
+	\end{equation}
+	Thus, our goal is redirected to producing an estimate for $\theta$ up to error $\epsilon^\prime = \epsilon/1001$, such that the corresponding estimate for $a$ has error bounded by $\epsilon$, as desired.
+
+
+	The amplitude amplification will be employed on the new state $|\psi^\prime\rangle$. Therefore, we need an oracle $O^\prime$ that marks the good state conditioned on the last qubit being in the zero-state, i.e.,
 	\begin{equation}
 		O^\prime|\text{state}\rangle |i\rangle |b\rangle = 
 		\begin{cases}
@@ -767,17 +774,9 @@
 	
 	Note that, after successive rotations, the success probability changes at a constant rate that depends on $\theta$. The algorithm uses this fact to keep pruning the range of values that $\theta$ could assume but are incompatible with the estimated probability of success after a given number of rotations, similar to a binary search. 
 
-	In more detail, suppose that the value of $\theta$ has already been narrowed down to the range $[\theta_\text{min},\theta_\text{max}]$, at some stage of the algorithm. The objective is to shrink this interval, either by increasing $\theta_\text{min}$ or by decreasing $\theta_\text{max}$. To decide in which direction we should shorten the interval, we evaluate whether $\theta$ is closer to $\theta_\text{min}$ or to $\theta_\text{max}$. We can do this by choosing a number of rotations $m$ that strictly differs the resulting success probability of the two cases. For example, taking the success probability close to zero for  values of $\theta$ around $\theta_\text{min}$, and close to one for values around $\theta_\text{max}$. This procedure is schematized in Fig.~\ref{fig:circular_race}.
-	
-	After a given number of measurements, if the ratio of good measurements is small, then there is a high probability that $\theta$ is close to $\theta_\text{min}$. Conversely, if that ratio is high, it indicates that $\theta$ is close to $\theta_\text{max}$. 
+	In more detail, suppose that the value of $\theta$ has already been narrowed down to the range $[\theta_\text{min},\theta_\text{max}]$, at some stage of the algorithm. The objective is to shrink this interval, either by increasing $\theta_\text{min}$ or by decreasing $\theta_\text{max}$. To decide in which direction we should shorten the interval, we evaluate whether $\theta$ is closer to $\theta_\text{min}$ or to $\theta_\text{max}$. We can do this by choosing a number of rotations $m$ that strictly differs the resulting success probability of the two cases. For example, taking the success probability close to zero for values of $\theta$ around $\theta_\text{min}$, and close to one for values around $\theta_\text{max}$. 
 
-	An integer $m$ that induces this distinction is such that $(2m+1)\theta_\text{min} \approx k\pi$ and $(2m+1)\theta_\text{max} \approx k\pi + \pi/2$, with $k$ being a positive integer. These approximations can be rewritten as follows,
-	\begin{equation}
-		k \approx \frac{\theta_\text{min}}{2\Delta \theta} \text{ and } (2m + 1) \approx \frac{k\pi}{\theta_\text{min}},
-	\end{equation}
-	where $\Delta\theta = \theta_\text{max}-\theta_\text{min}$. Of course, $k$ would be the closest positive integer to that approximated value, which is only consistent if $\theta_\text{max}/\theta_\text{min} \leq 2$. This condition is ensured with an initial preprocessing step in the algorithm.
-	
-
+	Consider the Figure~\ref{fig:circular_race} schematizing this rotation procedure. The states corresponding to the endpoints of the current interval are represented by solid lines with different colors, and the shaded regions collect states in their vicinities. Suppose a sequence of measurements is taken over the state resulting from the successive rotations. The fraction of good measurements provides an estimate for the probability of success. If that fraction is small, it is unlikely that $\theta$ is close to $\theta_\text{max}$, i.e, in the blue region, so this can be discarded. Conversely, if the fraction is high, it is unlikely that $\theta$ is in red region, and this gets discarded. In the end, there will be a high probability that $\theta$ lies in the resulting interval.
 	\begin{figure}[!htbp]
 		\centering
 		\begin{tikzpicture}[
@@ -871,21 +870,24 @@
 			The plane is the two-dimensional subspace $\mathrm{span}\,\mathcal{B}$, with
 			$\mathcal{B}=\{|\!\perp\rangle,\ |\text{good}\rangle|0\rangle\}$ along the horizontal
 			and vertical axes, respectively. a) Solid rays are the state $|\psi'\rangle$ at
-			$\theta=\theta_\text{max}$ (blue) and $\theta=\theta_\text{min}$ (red); the shaded sectors
-			collect the states for $\theta$ near each endpoint. b) After $m$
-			rotations $Q$, states with $\theta\approx\theta_\text{max}$ have a
+			$\theta=\theta_\text{max}$ (blue) and $\theta=\theta_\text{min}$ (red); the shaded regions collect states near each endpoint. b) After $m$ rotations $Q$, states with $\theta\approx\theta_\text{max}$ have a
 			good component of magnitude close to $1$, and those with $\theta\approx\theta_\text{min}$
-			close to $0$. A measurement therefore returns the good outcome with high probability for
-			$\theta\approx\theta_\text{max}$ and low probability for $\theta\approx\theta_\text{min}$,
-			separating the two endpoints.}
+			close to $0$.}
 		\label{fig:circular_race}
 	\end{figure}
+
+	
+	An integer $m$ that induces this distinction is such that $(2m+1)\theta_\text{min} \approx k\pi$ and $(2m+1)\theta_\text{max} \approx k\pi + \pi/2$, with $k$ being a positive integer. These approximations can be rewritten as follows,
+	\begin{equation}
+		k \approx \frac{\theta_\text{min}}{2\Delta \theta} \text{ and } (2m + 1) \approx \frac{k\pi}{\theta_\text{min}},
+	\end{equation}
+	where $\Delta\theta = \theta_\text{max}-\theta_\text{min}$. Of course, $k$ would be the closest positive integer to that approximated value, which is only consistent if $\theta_\text{max}/\theta_\text{min} \leq 2$. This condition is ensured with an initial preprocessing step in the algorithm.
 
 	We will formalize the description of this procedure with the following Lemma, which we will invoke later when analyzing the whole algorithm. 
 
 	\begin{lemma}
 		\label{lemma:rotation_lemma}
-		Let $\theta_\text{min}, \theta_\text{max}$ be such that $0<\theta_\text{min}\leq \theta \leq \theta_\text{max} \leq 0.002$ and $\theta_\text{max} = (1+\gamma)\theta_\text{min}$ for some $\gamma \leq 0.7$. It is possible to choose $m \in \mathcal{O}(\theta^{-1} \gamma^{-1})$ such that the following is true: Consider performing a number of $M = 250\log(1/\delta)$ measurements on $Q^m|\psi^\prime\rangle$.
+		Let $\theta_\text{min}, \theta_\text{max}$ be such that $0<\theta_\text{min}\leq \theta \leq \theta_\text{max} \leq 0.002$ and $\theta_\text{max} = (1+\gamma)\theta_\text{min}$ for some $\gamma \leq 0.7$. It is possible to choose $m \in \mathcal{O}(\theta^{-1} \gamma^{-1})$ such that the following is true: consider performing a number of $M = 250\log(1/\delta)$ measurements on $Q^m|\psi^\prime\rangle$.
 		\begin{enumerate}
 			\item If there are at least $12\%$ of good measurements, then set $\theta_\text{min}$ to $\theta_\text{max}/(1+0.9\gamma)$,
 			\item otherwise, set $\theta_\text{max}$ to $(1+0.9\gamma)\theta_\text{min}$.
@@ -974,9 +976,9 @@
 
 	Notice that, the interval resulting from the procedure described in the Lemma verifies $\theta_\text{max}/\theta_\text{min} = (1 + 0.9\gamma)$. This means that the procedure reduces the term $\gamma$ in the ratio between the endpoints of the interval, exactly by a factor of 0.9, which indicates the interval was narrowed as expected. 
 
-	The algorithm works by repeating this process, successively shrinking the interval, until its length at most $\epsilon$, while keeping a high probability that $\theta$ lies in that interval. Then, one takes the middle point of the interval as an estimator for $\theta$, i.e., $\hat{\theta} = (\theta_\text{max} + \theta_\text{min})/2$. This differs from $\theta$ by at most $\epsilon$ if $\theta$ is in the interval, therefore, with high probability.
+	The algorithm works by repeating this process, successively shrinking the interval, until its length is at most $2\epsilon^\prime$, while keeping a high probability that $\theta$ lies in that interval. Then, one takes the middle point of the interval as an estimator for $\theta$, i.e., $\hat{\theta} = (\theta_\text{max} + \theta_\text{min})/2$. This differs from $\theta$ by at most $\epsilon^\prime$ if $\theta$ is in the interval, therefore, with high probability.
 
-	The following result follows from that algorithm, which is described below.
+	The next result stems from that algorithm, which is described below.
 
 	\begin{theorem}[Amplitude estimation \cite{qae_AR}]
 		Given $\epsilon,\delta > 0$ as well as access to the $n$-qubit unitary $U$ acting as
@@ -987,7 +989,7 @@
 		\begin{equation*}
 			|a-\hat{a}| \leq \epsilon
 		\end{equation*}
-		with probability of at least $1-\delta$, using $\mathcal{O}\left(\frac{1}{\epsilon}\log(\frac{1}{\delta})\right)$ applications of $U$ and $U^\dagger$.
+		with probability of at least $1-\delta$, using $\mathcal{O}\left(1/\epsilon\log(1/\delta)\right)$ applications of $U$ and $U^\dagger$.
 	\end{theorem}
 
 	\begin{proof}
@@ -1003,7 +1005,7 @@
 
 			Define $\epsilon^\prime = \epsilon/1001$. Let $k_T$ be the maximum iteration index in the cycle of the first step, defined as 
 			\begin{equation}
-				k_T \coloneqq \bigg \lfloor \frac{\log(0.9/2\epsilon^\prime)}{\log 1.05} \bigg \rfloor
+				k_T \coloneqq \bigg \lfloor \frac{\log(0.9/2\epsilon^\prime)}{\log 1.05}  \bigg \rfloor + 10
 			\end{equation}
 			\begin{enumerate}
 				\item (Preprocessing step) For $k \coloneqq 0,1,2,\dots,k_T$:
@@ -1013,21 +1015,139 @@
 					\item[(c)] If there are at least $95\%$ of good measurements, exit the loop on $k_\text{end} \coloneqq k$.  
 				\end{enumerate}
 				\item If $k = k_T$, then return $\hat{a} \coloneqq 1001 \cdot \sin \epsilon^\prime $.
-				\item Initialize $\theta_\text{min} \coloneqq 0.9 \cdot 1.05^{k_\text{end}}$ and $ \coloneqq 1.65 \cdot \theta_\text{min}$.
-				\item Redefine $\epsilon^\prime = 1/1001 \cdot \epsilon/\theta_\text{max}$. 
+				\item Initialize $\theta_\text{min} \coloneqq 0.9 \cdot 1.05^{k_\text{end}}$ and $ \theta_\text{max} \coloneqq 1.65 \cdot \theta_\text{min}$. Define $\epsilon''= \epsilon^\prime/\theta_\text{max}$. 
 				\item (Shortening step) For $t \coloneqq 0,1,2,\dots$:
 				\begin{enumerate}
 					\item[(a)] Use Lemma~\ref{lemma:rotation_lemma} to choose $m_t$.
-					\item[(b)] Prepare $Q^{m_t}|\psi^\prime\rangle$ and measure. Repeat this at least $250 \cdot \log(5/\delta_t)$ times, where $\delta_t \coloneqq 0.9^{-t} \cdot (\delta \epsilon^\prime/65)$.
+					\item[(b)] Prepare $Q^{m_t}|\psi^\prime\rangle$ and measure. Repeat this at least $250 \cdot \log(1/\delta_t)$ times, where $\delta_t \coloneqq 0.9^{-t} \cdot (2\delta \epsilon''/13)$.
 					\item[(c)] Let $\gamma_t \coloneqq \theta_\text{max}/\theta_\text{min} - 1$. If there are at least $12\%$ of good measurements, set $\theta_\text{min} = \theta_\text{max}/(1+0.9\gamma_t)$. Otherwise, set $\theta_\text{max} = (1+0.9\gamma_t)\theta_\text{min}$. 
-					\item[(d)] If $\theta_\text{max} \leq (1+2\epsilon^\prime) \theta_\text{max}$, then exit the loop. 
+					\item[(d)] If $\theta_\text{max} \leq (1+2\epsilon'') \theta_\text{min}$, then exit the loop. 
 				\end{enumerate}
 				\item Return $\hat{a} \coloneqq 1001 \cdot \sin \hat{\theta}$ as an estimate for $a$, where $\hat{\theta} \coloneqq \left(\theta_\text{max}+\theta_\text{min}\right)/2$.
 			\end{enumerate}
 		\end{algorithmic}
 	\end{mdframed}
 
+	The algorithm divides into two pieces. The first is a preprocessing step that does one of two things: either produces an interval $[\theta_\text{min},\theta_\text{max}]$ with $\theta_\text{max} = 1.65 \cdot \theta_\text{min}$ and containing $\theta$; or, it checks whether $\theta$ is likely to be in $[0,2\epsilon^\prime[$. If this is the case, the estimator $\hat{\theta} = \epsilon^\prime$ has error bounded by $\epsilon^\prime$, so the algorithm returns the corresponding amplitude estimator $\hat{a} = 1001 \cdot \sin \epsilon^\prime$. 
 	
+	We say that the first step runs successfully if it produces that desired interval when $\theta \geq 2\epsilon^\prime$, or, for $\theta < 2\epsilon^\prime$, it either produces that interval or it immediately returns that estimator for $a$. We will prove that this step succeeds with a probability of at least $1-\delta/2$.
+
+	The second step makes use of Lemma \ref{lemma:rotation_lemma} to shrink the interval produced in the first step, until it has length bounded by $2\epsilon^\prime$. The middle point of the final interval is an estimator for $\theta$ with error bounded by $\epsilon^\prime$ if $\theta$ is in that final interval. We will prove that there is a probability of at least $1-\delta/2$ for that to happen. Thus, the algorithm has a total probability of failure less than $\delta/2 + \delta/2 = \delta$.
+
+	\noindent \textit{Analysis of step 1}. We start by treating the case where $\theta \geq 2\epsilon^\prime$. Let the iteration index $k_0$ be defined by
+	\begin{equation}
+		\label{eq:k0}
+		k_0 \coloneqq \text{ largest integer such that } 1.05^{k_0} \cdot \theta \leq 0.9 \equiv \bigg \lfloor \frac{\log(0.9/\theta)}{\log 1.05}\bigg \rfloor.
+	\end{equation}
+	Note that $k_0 + 10$ is no greater than $k_T$, so it is included in the iteration range. Suppose that $k_0 + 1 \leq k_\text{end} \leq k_0 + 10$. It follows that
+	\begin{align}
+		k_\text{end}-10 \leq k_0  & \leq k_\text{end} - 1 \\
+		1.05^{k_\text{end}-10} \cdot \theta \leq 1.05^{k_0} \cdot \theta \leq  0.9  & \leq 1.05^{k_0+1} \cdot \theta \leq 1.05^{k_\text{end}} \cdot \theta \\
+		0.9 \cdot 1.05^{-k_\text{end}} \leq \theta  & \leq 1.05^{10} \cdot \left(0.9 \cdot 1.05^{-k_\text{end}}\right) \\
+		& \leq 1.65 \cdot \left(0.9 \cdot 1.05^{-k_\text{end}}\right).
+	\end{align}
+	We proved that, in this case, we have $\theta \in [\theta_\text{min},\theta_\text{max}]$ with $\theta_\text{max} = 1.65 \cdot \theta_\text{min}$. We now demonstrate that this termination condition is verified with probability of at least $1-\delta/2$.
+
+	We first bound the probability of ending after $k_0 + 10$:  if the point $k = k_0 +10$ is reached, there is only a probability less than $\delta/5$ to move on to the next iteration without terminating the cycle. From the choice of $m_k$ it follows that
+	\begin{align}
+		1.05^{k_0 + 10} - 2 \leq (2m_{k_0 + 10} + 1) &\leq 1.05^{k_0 + 10} \\
+		0.9 \cdot 1.05^{9} -2\theta \leq (1.05^{k_0 + 10} - 2)\theta \leq (2m_{k_0 + 10} + 1) &\theta \leq 1.05^{k_0 + 10} \theta \leq 0.9 \cdot 1.05^{10}\\
+		1.394 < (2m_{k_0 + 10} + 1)\theta &\leq 1.47,
+	\end{align} 
+	where we used $\theta \leq 0.001$. On the interval $[1.394,1.47]$ the sine function is increasing, thus we have the following lower bound for the probability of a good measurement,
+	\begin{equation}
+		\sin^2\left((2m_{k_0+10}+1)\theta\right) > \sin^2\left(1.394\right) \geq 0.96. 
+	\end{equation}
+	Let $X_{k_0+10}$ represent the number of good measurements in $M = 5000 \cdot \log(5/\delta)$ trials. The cycle does not terminate at $k_0 + 10$ if $X_{k_0+10}/M$ is less than $95\%$. The probability of this happening is bounded by a Hoeffding's inequality,
+	\begin{align}
+		\text{P}\left(X_{k_0+10}/M < 0.95\right) &< \exp \left(-2 \cdot \left(0.95 - \sin^2\left((2m_{k_0+10}+1)\theta\right)\right)^2 \cdot M \right) \\
+		&< \exp(-\log(5/\delta)) = \frac{\delta}{5}.
+	\end{align} 
+
+	It remains to be proven that we terminate before $k_0 + 1$ also with small probability. Let $p_k = \sin^2\left((2m_k + 1)\theta\right)$ be the probability of a good measurement for $k \leq k_0$, and $X_k$ be the random variable representing the number of good measurements in $M$ trials. The cycle terminates at $k$ if $X_k/M \geq 0.95$. This time, we bound this probability using the tighter version of the Chernoff-Hoeffding theorem,
+	\begin{align}
+		\text{P}\left(X_k/M \geq 0.95 \right) &\leq \left(\left(\frac{p_k}{0.95}\right)^{0.95} \left(\frac{1-p_k}{0.05}\right)^{0.05}\right)^M\\
+		& \leq \left(0.95^{-0.95} \cdot 0.05^{-0.05} \cdot p_k^{0.95}\right)^M \\
+		& \leq 1.22^M p_k^{0.95M} \leq 1.22^M \left(1.05^k \theta\right)^{1.9M},
+	\end{align}
+	where, in the last inequality, we used $\sin^2\left((2m_k + 1)\theta\right) \leq \left((2m_k + 1)\theta\right)^2 \leq (1.05^k \theta)^2$. The probability of ending before $k_0 + 1$ is bounded as follows,
+	\begin{align}
+		\text{P}\left(\text{ending before } k_0+1\right) &= \sum_{k=0}^{k_0} \text{P}\left(X_k/M \geq 0.95 \right) \\
+		&\leq  1.22^M \theta^{1.9M}  \sum_{k=0}^{k_0} \left(1.05^{1.9M}\right)^{k}\\
+		&\leq 1.22^M \left(1.05^{k_0} \cdot \theta \right)^{1.9M} \frac{1.05^{1.9M}}{1.05^{1.9M}-1} \\
+		&\leq \left(1.22 \cdot 0.9^{1.9}\right)^M \cdot 1.01\\
+		&\leq 0.9984^{5000 \log (5/\delta)} \cdot 1.01\\
+		&\leq e^{-\log(5/\delta)} \cdot 1.01 = \frac{\delta}{5} \cdot 1.01 < \frac{\delta}{4}.
+	\end{align}
+	With a probability we terminate before $k_0 +1$ is less than $\delta/4$, while the probability we terminate after $k_0 +10$ is less than $\delta/5$, so the probability that the first step ends with the desired interval, given $\theta > 2\epsilon^\prime$, is at least $1-\delta/2$.
+
+	We now treat the case where $\theta > 2\epsilon^\prime$. Let $k_0(\theta)$ be the index defined in eq.(\ref{eq:k0}). Suppose the cycle in the first step is not truncated at $k_T$. Then, since the analysis done for previous case was not dependent on the values of $\theta$, it remains valid here: there would be a probability of at least $1-\delta/2$ that the cycle stops between $k_0(\theta)+1$ and $k_0(\theta)+10$. But accounting for the maximum iteration index $k_T$, this interval may be entirely contained within the cycle, or it may be truncated, or it may even be totally outside the cycle range. 
+
+	Let $\theta^*$ be the critical value from which the interval is outside the range, i.e., $k_0(\theta) \geq k_T$ for all $\theta \leq \theta^*$. It follows that for $\theta \leq \theta^*$ the cycle ends with $k_\text{end} = k_T$, giving immediately the estimation for $a$, with a probability of at least $1-\delta/2$.  For $\theta^*< \theta < 2 \epsilon^\prime$, the cycle either ends with $k_\text{end} = k_T$ or with $k_0(\theta)+1\leq k_\text{end} <  k_T \leq k_0(\theta)+10$, scenario in which the desire interval $[\theta_\text{min},\theta_\text{max}]$ is produced. This happens equally with a probability of at least $1-\delta/2$.
+
+	We proved that the first step runs successfully with a probability of at least $1-\delta/2$, for the two mutually exclusive cases: $\theta \geq 2\epsilon^\prime$ and $\theta < 2\epsilon\prime$.
+	
+	\noindent \textit{Complexity of step 1}. The query complexity in the first step is bounded by the total number of rotation by $Q$ when the cycle is fully executed. Thus, we have,
+	\begin{align}
+		M \cdot \sum_{k=0}^{k_T} m_k &\leq M \cdot \sum_{k=0}^{k_T} 1.05^k \\
+		&\leq M \cdot \frac{1.05^{k_T + 1}}{0.05} = \mathcal{O} \left(\frac{1}{\epsilon^\prime} \log\left(\frac{1}{\delta}\right)\right) = \mathcal{O} \left(\frac{1}{\epsilon} \log\left(\frac{1}{\delta}\right)\right).
+	\end{align}
+	
+	\noindent \textit{Analysis of step 2}. The second step simply consists in iterating the procedure described in Lemma~\ref{lemma:rotation_lemma}. Note that, in the segment of the first step, we have 
+	\begin{equation}
+		\theta_\text{max} = 1.65 \theta_\text{min} \leq 1.65 \theta \leq 0.002.
+	\end{equation}
+	Thus, we already have the conditions to apply the Lemma, starting with $\gamma_0 = 0.65$. Let $\theta_\text{min}(t)$,$\theta_\text{max}(t)$ be the endpoints of the interval after the $t$-th iteration. At the end of the first iteration, we have $\theta_\text{max}(1) = (1+\gamma_1)\theta_\text{min}(1)$, with $\gamma_1 = 0.9 \gamma_0$. At the end of the second iteration, we come to have $\theta_\text{max}(2) = (1+\gamma_2)\theta_\text{min}(2)$, with $\gamma_2 = (0.9)^2 \gamma_0$. 
+
+	Every iteration shrinks the interval because the term $\gamma$ is reduced by a factor of exactly $0.9$. Therefore, after the $t$-th iteration we have $\theta_\text{max}(t) = \left(1+(0.9)^t \cdot \gamma_0 \right)\theta_\text{min}(t)$. Let $T-1$ be the index ot the last iteration, i.e.,
+	\begin{equation}
+		T \coloneqq \text{smallest integer such that } (0.9)^T \cdot 0.65 \leq 2\epsilon^\prime \equiv \bigg \lceil \frac{\log (0.65/2\epsilon'')}{\log(1/0.9)} \bigg \rceil.
+	\end{equation}
+	When the second step ends, after the $T$-th iteration, the length of the final interval is bounded by
+	\begin{equation}
+		\theta_\text{max}(T)-\theta_\text{min}(T) = 2\epsilon'' \theta_\text{min}(T) = 2\epsilon' \cdot \frac{\theta_\text{min}(T)}{\theta_\text{max}} \leq 2\epsilon'.
+	\end{equation}
+	If $\theta_\text{max}(T) \leq \theta \leq \theta_\text{min}(T)$, then the midpoint of the interval is an estimator verifying $|\hat{\theta} - \theta| \leq \epsilon^\prime$. 
+
+	The second step of the algorithm fails if the final interval does not contain $\theta$. This happens if, in some iteration, the resulting interval fails to contain $\theta$, which happens with probability less than $\delta_t$. Thus, using the union bound, the failure probability of the second step is bounded as follows,
+	\begin{align}
+		\text{P}\left(\text{second step fails}\right) & \leq \sum_{t=0}^{T-1} \text{P}\left(\text{iteration } t \text{ fails}\right)\\ 
+		&= \sum_{t=0}^{T-1} \delta_t\\
+		&= \frac{\epsilon^\prime \delta}{13}\sum_{t=0}^{T-1} \left(\frac{1}{0.9}\right)^{t} \\
+		&\leq \frac{2\delta \epsilon^\prime}{13} (1/0.9)^T \frac{1}{(1/0.9)-1} \\
+		&\leq \frac{2\delta \epsilon^\prime}{13} \cdot \frac{0.65}{2\epsilon^\prime} \cdot 9 \leq \frac{\delta}{2}.
+	\end{align}
+	The failure probability of the whole algorithm is bounded by the sum of the failure probabilities in each step. Therefore, the algorithm runs with success with probability of at least $1-\delta$.
+
+	\noindent \textit{Complexity of step 2}. Similarly to the first step, the query complexity of the second step is also bounded by the number of rotations by $Q$. For simplifying the notation we will denote $b \coloneqq (1/0.9)$. The total query complexity of the second step is
+	\begin{align}
+		\sum_{t=0}^{T-1} (2m_t + 1) \cdot 250 \cdot \log\left(\frac{1}{\delta_t}\right) &= \mathcal{O} \left(\sum_{t=0}^{T-1}\frac{1}{\gamma_t \theta} \log\left(\frac{1}{\delta_t}\right) \right) \\
+		&=\mathcal{O} \left(\frac{1}{\theta}\sum_{t=0}^{T-1} b^t \cdot \left(\log\frac{1}{\delta}  + \log \frac{1}{\epsilon''}  - t \log b\right) \right)\\
+		&=\mathcal{O} \left(\frac{b^T}{\theta}\log\frac{1}{\delta} + \sum_{t=0}^{T-1} b^t \cdot \left(\log \frac{1}{\epsilon''}  - t \log b\right) \right)\\
+		&=\mathcal{O} \left(\frac{1}{\epsilon''\theta}\log\frac{1}{\delta}\right) + \mathcal{O} \left(\sum_{t=0}^{T-1} b^t \cdot \left(\log \frac{1}{\epsilon''}  - t \log b\right) \right).
+	\end{align}
+	The second term is dominated by the first, as we demonstrate next.
+	\begin{equation}
+		\log \frac{1}{\epsilon''} \sum_{t=0}^{T-1} b^t \leq  \log \frac{1}{\epsilon''} \cdot \frac{b^T}{b-1}.
+	\end{equation}
+	And, 
+	\begin{align}
+		\sum_{t=1}^{T-1} b^t t \log b &= \log b \cdot \frac{b}{(b-1)^2} \cdot \left((T+1)b^T - Tb^{T-1} + 1\right)\\
+		&\geq \log b \cdot \frac{b}{(b-1)^2} \cdot \left((T+1)b^T - Tb^{T-1} \right) \\
+		&= \log b \cdot \frac{b}{(b-1)^2} \cdot \left(Tb^{T-1}(b-1) + b^{T} \right),
+	\end{align}
+	From the definition of $T$ it follows that $T \geq \log(1/\epsilon'')/\log_b$, and so,
+	\begin{align}
+		\sum_{t=1}^{T-1} b^t t \log b\geq  \log \frac{1}{\epsilon''} \cdot \frac{b^T}{b-1} + \log b \cdot \frac{b^{T+1}}{(b-1)^2}.
+	\end{align}
+	As a result, the second term is
+	\begin{equation}
+		\mathcal{O} \left(\log \frac{1}{\epsilon''} \sum_{t=0}^{T-1} b^t - \sum_{t=1}^{T-1} b^t t \log b\right) = \mathcal{O}\left(\log b \cdot \frac{b^{T+1}}{(b-1)^2}\right) = \mathcal{O}\left(\log \frac{1}{\epsilon''}\right).
+	\end{equation}
+	The complexity of the second step can then be written as,
+	\begin{equation}
+		\mathcal{O}\left(\frac{1}{\epsilon''\theta}\log\frac{1}{\delta}\right) = \mathcal{O}\left(\frac{1}{\epsilon'}\frac{\theta_\text{max}}{\theta}\log\frac{1}{\delta}\right) = \mathcal{O}\left(\frac{1}{\epsilon}\log\frac{1}{\delta}\right)
+	\end{equation}
 
 	\end{proof}
 
