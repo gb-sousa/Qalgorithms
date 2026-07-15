@@ -10,7 +10,7 @@ This repository contains a collection of personal notes about the quantum algori
 - refs.bib - bibliography 
 
 ## How to compile
-pdflatex draft.tex
+pdflatex main.tex
 
 ## Notes
 These notes are not a finished work. I will keep updating them, as I study new interesting quantum algorithms, and as I have time to write about them.
