@@ -24,11 +24,134 @@
 	\newpage
 
 	\section{Preliminaries of quantum computation}
-	\subsection{Qubits}
+
+	\subsection{The quantum bit}
+	At high level, any computation is a processing of information. A certain input is transformed into an output, following a well-defined sequence of instructions, that is, an algorithm. A computer is a physical system capable of implementing the algorithm.
+
+	The most usual unit of information in classical computation is the so-called bit. The bit assumes one of two logical values, usually denoted by ``0'' and ``1''. These values represent the state of the physical system that realizes the bit. Examples of such systems are two distinct voltage levels in an electric circuit, or two faces of a coin. 
+
+	A system of $n$ bits is represented by a string $b_{n-1}\dots b_1 b_0$, in which each entry $b_i$ represents a single bit. Each string labels a particular state of the system among the $2^n$ possible states.
+
+	Information is manipulated in a computation by transformations that change the value of the bits. These transformations are commonly called logic gates. A simple example is the $\mathrm{NOT}$ gate, which flips the value of a single bit, i.e.,
+	\begin{equation}
+		0  \xrightarrow{\mathrm{NOT}} 1, \ 0 \xrightarrow{\mathrm{NOT}} 1.
+	\end{equation}
+	Such transformations correspond to physical operations on the system realizing the bit. For example, if a bit is a face of a coin, the $\mathrm{NOT}$ gate corresponds to turning the coin upside down.
+
+	It is also possible to define transformations that act on more than one bit. Consider, for example, the controlled-$\mathrm{NOT}$ (or simply $\mathrm{CNOT}$), which flips the value of one bit (the target bit) if the value of the other is one (the control bit). Considering the first bit as the target, and the second as the control, the action of the $\mathrm{CNOT}$ gate is
+	\begin{equation}
+		00 \xrightarrow{\mathrm{CNOT}}  00, \ 
+		01 \xrightarrow{\mathrm{CNOT}}  01, \ 
+		10 \xrightarrow{\mathrm{CNOT}}  11, \ 
+		11 \xrightarrow{\mathrm{CNOT}}  10, \ 
+	\end{equation}
+	which can be compressed into $b_1b_0 \xrightarrow{\mathrm{CNOT}} b_1(b_0 \oplus b_1)$, where the symbol $\oplus$ denotes the addition modulo two.
+
+	Both the systems and the transformations regarding bits have an accurate description in terms of classical physics. 
+
+
+	There is no apparent reason the restrict computation to classical systems, since Nature is found to behave according to quantum mechanics. The state of a two-level quantum system is described by a vector in a two-dimensional Hilbert space, $\mathcal{H}$. In Dirac's notation such a state is expressed by
+	\begin{equation}
+		|\psi\rangle = \alpha_0 |0\rangle + \alpha_1|1\rangle,
+	\end{equation}
+	where $\alpha_0,\alpha_1$ are complex amplitudes, and the set $\{|0\rangle,|1\rangle\}$ form an orthonormal basis for $\mathcal{H}$, commonly called computational basis. The system represented by this state is called qubit (from quantum bit).
+	
+	There are many system realizing qubits. An example is the nuclear spin in a uniform magnetic field. In that case, the state $|0\rangle$ corresponds to spin parallel to the field, and $|1\rangle$ to spin antiparallel to the field.
+
+	When measuring the qubit in the computational basis (measuring the spin along the field) one gets the outcome $0$ (parallel spin) with probability $|\alpha_0|^2$, and the outcome $1$ (antiparallel spin), with probability $|\alpha_1|^2$. Therefore, the qubit state must satisfy the normalization condition
+	\begin{equation}
+		\label{eq:norm_condition}
+		|\alpha_0|^2 + |\alpha_1|^2 = 1.
+	\end{equation}
+	After the measurement, the state of the qubit collapses onto the state corresponding to the observed outcome. For example, if $0$ was the outcome, the qubit's state becomes $|0\rangle$.
+
+	A system composed by $n$ qubits is described by a state vector that lives in the Hilbert space formed by the tensor product of the Hilbert spaces of each individual qubit, $\mathcal{H}^{\otimes n}$. The state can be generally written as
+	\begin{equation}
+		|\psi\rangle = \sum_{b_0 = 0}^1 \ldots \!\sum_{b_{n-1} = 0}^1 \alpha_{b_{n-1} \dots b_0} |b_{n-1} \dots b_0\rangle,
+	\end{equation}
+	where $b_{n-1}\dots b_0$ is a classical bit string of size $n$, and $\alpha_{b_{n-1}\dots b_0}$ are the respective complex amplitudes. The orthonormal basis $\{|b_{n-1}\dots b_0\rangle\}$ is formed by the tensor product of the basis states for each individual Hilbert space, and it is regarded as the computational basis of the $n$-qubit system.
+	
+	The state $|\psi_t\rangle$ of a quantum system at an instant $t$ relates to the state $|\psi_0\rangle$ at a fixed instant $t_0$ by an evolution operator $U$ verifying the Schrödinger's equation, i.e.,
+	\begin{equation}
+		\label{eq:hamiltonian_evolution}
+		|\psi_t\rangle = U |\psi_0\rangle, \text{ with } \  i\frac{\partial}{\partial t} U = \text{H}U,
+	\end{equation}
+	where $\text{H}$ is an hermitian operator known as the system's Hamiltonian. This means that any evolution operator $U$ is unitary. Consequently, the normalization condition~(\ref{eq:norm_condition}) is always preserved.
+
+	Thus, computations can be made on qubits by acting with unitary operators, which are referred to as quantum gates. An example of a single-qubit quantum gate is the Pauli operator $X$ that has the following matrix representation in the computational basis,
+	\begin{equation}
+		X \coloneqq 		
+		\begin{pmatrix}
+			0 & 1 \\
+			1 & 0 
+		\end{pmatrix}
+		.
+	\end{equation}
+	Note that this quantum gate acts on the basis states in a way analogous to the classical $\mathrm{NOT}$ gate, 
+	\begin{equation}
+		|0\rangle \xlongrightarrow{X} |1\rangle, \ |1\rangle \xlongrightarrow{X} |0\rangle. 
+	\end{equation}
+
+	Although classically there are no non-trivial transformations on a single bit other than $\mathrm{NOT}$, there are infinitely many unitary operators that can act on a single qubit. Common examples include the other two Pauli operators,
+	\begin{equation}
+		Y \coloneqq 
+		\begin{pmatrix}
+			0 & -i \\
+			i & 0 
+		\end{pmatrix}, 
+		\qquad
+		Z \coloneqq 
+		\begin{pmatrix}
+			1 & 0 \\
+			0 & -1 
+		\end{pmatrix},
+	\end{equation}
+	the Hadamard gate, $H$,
+	\begin{equation}
+		H \coloneqq \frac{1}{\sqrt{2}}
+		\begin{pmatrix}
+			1 & 1 \\
+			1 & -1 
+		\end{pmatrix},
+	\end{equation}
+	the $T$ gate,
+	\begin{equation}
+		T \coloneqq 
+		\begin{pmatrix}
+			1 & 0 \\
+			0 & e^{i\pi/4} 
+		\end{pmatrix},
+	\end{equation}
+	and any rotation by a given angle $\theta$ about an a given axis $\hat{n}$,
+	\begin{equation}
+		R_{\hat{n}}(\theta) \coloneqq e^{-i\left(\hat{n} \cdot \vec{\sigma}\right) \frac{\theta}{2}},
+	\end{equation}
+	where $\vec{\sigma} = (X,Y,Z)$, denoting the vector of Pauli operators. 
+
+	Similar to the $\mathrm{NOT}$ gate, the $\mathrm{CNOT}$ gate can also be implemented in the quantum paradigm. It acts on a two-qubit system, by flipping the target qubit when the state of the control qubit is $|1\rangle$. Considering the first qubit as the target, and the second as the control, we write the $\mathrm{CNOT}$ as
+	\begin{equation}
+		\mathrm{CNOT} \coloneqq |0\rangle \langle 0| \otimes I + |1\rangle \langle 1| \otimes X,
+	\end{equation}
+	such that its action is given by
+	\begin{equation}
+		\mathrm{CNOT} |b_1\rangle|b_0\rangle =  |b_1\rangle|b_0 \oplus b_1\rangle.
+	\end{equation}
+
+	Even though in principle we could apply any unitary operation in a computation, in practice we are restricted to those realizable by the Hamiltonian evolution of the quantum system we are using, as expressed in~(\ref{eq:hamiltonian_evolution}). This limited set consists of the native operations of a quantum computer. If we desire to apply any other unitary, it has to be written as a composition of these native operations.
+
+	Of course, in order to maximize the computational freedom, it is desirable to have a universal quantum computer capable of implementing any unitary operation. It can be proven that any unitary acting on $n$ qubits can be implemented using single-qubit gates and the $\mathrm{CNOT}$ gate \cite{Nielsen_Chuang_2010}. Unfortunately, it is unfeasible for a quantum computer to have the continuum of single-qubit gates as native operations.
+	
+	The hope is that there is a discrete set of single-qubit gates which can be used to approximate any single-qubit unitary up to arbitrary accuracy. In fact, there is not just one but several such a sets. An example, is the set composed by the Hadamard gate and the $T$ gate. 
+	
+	Notably, the usage of that set does not impact the resources needed in a quantum computation. This is established by the Solovay-Kitaev theorem that proves that any given single-qubit unitary may be approximated up to an error $\epsilon$ using just $O\left(\log^c(1/\epsilon)\right)$ gates from that set, where $c \approx 2$. 
+
+
+	
 	\subsection{Quantum circuit model}
-	\subsection{Quantum parallelism}
+	\subsection{Complexity of quantum algorithms}.
+	\subsection{The power of quantum computation}
 	\label{sec:q_par}
-	\subsection{Oracle model}
+	
 	
 	
 	\section{Quantum amplitude amplification}
